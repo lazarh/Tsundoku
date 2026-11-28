@@ -81,18 +81,27 @@ export default async function BookDetailPage({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <Link href="/catalogue" className="text-sm text-muted-foreground hover:underline">
-            ← {t("backToCatalogue")}
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {book.title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {book.authors
-              .map((entry) => entry.author.name)
-              .join(", ") || t("noAuthors")}
-          </p>
+        <div className="flex min-w-0 flex-wrap items-start gap-4">
+          {book.coverPath && (
+            <img
+              src={`/api/images/${book.coverPath}`}
+              alt={book.title}
+              className="h-40 w-auto rounded-lg border border-border object-cover"
+            />
+          )}
+          <div className="min-w-0">
+            <Link href="/catalogue" className="text-sm text-muted-foreground hover:underline">
+              ← {t("backToCatalogue")}
+            </Link>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+              {book.title}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {book.authors
+                .map((entry) => entry.author.name)
+                .join(", ") || t("noAuthors")}
+            </p>
+          </div>
         </div>
         <Link
           href={`/catalogue/${book.id}/edit`}

@@ -1,0 +1,537 @@
+"use client";
+
+/* eslint-disable react-hooks/refs -- reader/video refs are only accessed from
+   event handlers and effects, never during render. */
+
+import { Camera, Loader2, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "@/i18n/navigation";
+import { BookForm, type BookFormInitial } from "@/components/books/book-form";
+import { normalizeIsbn } from "@/lib/isbn";
+
+type ScanResult = {
+  source: "cobiss" | "openlibrary" | "googlebooks";
+  title: string;
+  authors: string[];
+  publisher?: string;
+  publicationYear?: number;
+  isbn?: string;
+  languageCode?: string;
+  numPages?: number;
+  coverUrl?: string;
+};
+
+type Duplicate = { id: string; title: string };
+type QueueStatus = "loading" | "ready" | "none" | "duplicate" | "error";
+
+type QueueItem = {
+  id: string;
+  isbn: string;
+  status: QueueStatus;
+  results: ScanResult[];
+  duplicate?: Duplicate;
+};
+
+type CollectionOption = { id: string; name: string };
+
+function initialFrom(isbn: string, result?: ScanResult): BookFormInitial {
+  return {
+    title: result?.title ?? "",
+    authorsText: result?.authors?.join(", ") ?? "",
+    isbn: result?.isbn ?? isbn,
+    publisher: result?.publisher,
+    publicationYear: result?.publicationYear ?? null,
+    numPages: result?.numPages ?? null,
+    languageCode:
+      result?.languageCode ??
+      (isbn.startsWith("978954") || isbn.startsWith("978619") ? "bg" : "en"),
+    coverUrl: result?.coverUrl,
+    status: "CATALOGUE",
+  };
+}
+
+export function ScanFlow({
+  locale,
+  collections,
+}: {
+  locale: string;
+  collections: CollectionOption[];
+}) {
+  const t = useTranslations("scan");
+  const common = useTranslations("common");
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const readerRef = useRef<{ reset: () => void } | null>(null);
+  const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
+  const handlerRef = useRef<(code: string) => void>(() => {});
+
+  const [scanning, setScanning] = useState(false);
+  const [cameraError, setCameraError] = useState(false);
+  const [keepScanning, setKeepScanning] = useState(true);
+  const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [reviewing, setReviewing] = useState<QueueItem | null>(null);
+  const [prefill, setPrefill] = useState<{
+    isbn: string;
+    result?: ScanResult;
+  } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const [searchMode, setSearchMode] = useState<"isbn" | "title">("isbn");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<ScanResult[] | null>(null);
+  const [searchDuplicate, setSearchDuplicate] = useState<Duplicate | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  async function lookupItem(id: string, isbn: string) {
+    try {
+      const response = await fetch(
+        `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}`,
+      );
+      if (!response.ok) throw new Error();
+      const data = (await response.json()) as {
+        duplicate: Duplicate | null;
+        results: ScanResult[];
+      };
+      setQueue((previous) =>
+        previous.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                status: data.duplicate
+                  ? "duplicate"
+                  : data.results.length > 0
+                    ? "ready"
+                    : "none",
+                results: data.results,
+                duplicate: data.duplicate ?? undefined,
+              }
+            : item,
+        ),
+      );
+    } catch {
+      setQueue((previous) =>
+        previous.map((item) =>
+          item.id === id ? { ...item, status: "error" } : item,
+        ),
+      );
+    }
+  }
+
+  function handleCode(raw: string) {
+    const isbn = normalizeIsbn(raw);
+    if (!isbn) {
+      setMessage(t("notBookBarcode"));
+      return;
+    }
+
+    const now = Date.now();
+    if (lastScanRef.current.code === isbn && now - lastScanRef.current.at < 2500) {
+      return;
+    }
+    lastScanRef.current = { code: isbn, at: now };
+    setMessage(null);
+
+    const id = `${isbn}-${now}`;
+    setQueue((previous) => [
+      { id, isbn, status: "loading", results: [] },
+      ...previous,
+    ]);
+    void lookupItem(id, isbn);
+
+    if (!keepScanning) {
+      readerRef.current?.reset();
+      readerRef.current = null;
+      setScanning(false);
+    }
+  }
+
+  useEffect(() => {
+    handlerRef.current = handleCode;
+  });
+
+  async function startCamera() {
+    setCameraError(false);
+    setMessage(null);
+    try {
+      const { BrowserMultiFormatReader } = await import("@zxing/library");
+      const reader = new BrowserMultiFormatReader();
+      readerRef.current = reader;
+      reader
+        .decodeFromVideoDevice(null, videoRef.current, (result) => {
+          if (result) handlerRef.current(result.getText());
+        })
+        .catch(() => {
+          setCameraError(true);
+          setScanning(false);
+        });
+      setScanning(true);
+    } catch {
+      setCameraError(true);
+    }
+  }
+
+  function stopCamera() {
+    readerRef.current?.reset();
+    readerRef.current = null;
+    setScanning(false);
+  }
+
+  useEffect(() => {
+    return () => {
+      readerRef.current?.reset();
+      readerRef.current = null;
+    };
+  }, []);
+
+  async function runSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSearchError(null);
+    setSearchResults(null);
+    setSearchDuplicate(null);
+    setSearching(true);
+
+    try {
+      if (searchMode === "isbn") {
+        const isbn = normalizeIsbn(searchQuery);
+        if (!isbn) {
+          setSearchError(t("invalidIsbn"));
+          return;
+        }
+        const response = await fetch(
+          `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}`,
+        );
+        if (!response.ok) throw new Error();
+        const data = (await response.json()) as {
+          duplicate: Duplicate | null;
+          results: ScanResult[];
+        };
+        setSearchDuplicate(data.duplicate ?? null);
+        setSearchResults(data.results);
+        if (data.results.length === 0 && !data.duplicate) {
+          setSearchError(t("noResults"));
+        }
+      } else {
+        const response = await fetch(
+          `/api/scan/lookup?q=${encodeURIComponent(searchQuery)}`,
+        );
+        if (!response.ok) throw new Error();
+        const data = (await response.json()) as { results: ScanResult[] };
+        setSearchResults(data.results);
+        if (data.results.length === 0) setSearchError(t("noResults"));
+      }
+    } catch {
+      setSearchError(t("searchError"));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function review(item: QueueItem) {
+    stopCamera();
+    setReviewing(item);
+    setPrefill(null);
+    setSearchResults(null);
+    setSearchError(null);
+  }
+
+  function applyResult(result: ScanResult, isbn: string) {
+    stopCamera();
+    setPrefill({ isbn: result.isbn ?? isbn, result });
+    setReviewing(null);
+    setSearchResults(null);
+  }
+
+  function manualEntry(isbn: string) {
+    stopCamera();
+    setPrefill({ isbn });
+    setReviewing(null);
+    setSearchResults(null);
+  }
+
+  if (prefill) {
+    return (
+      <div className="space-y-4">
+        <button
+          type="button"
+          onClick={() => setPrefill(null)}
+          className="text-sm text-muted-foreground hover:underline"
+        >
+          ← {t("backToScan")}
+        </button>
+        <BookForm
+          locale={locale}
+          collections={collections}
+          initial={initialFrom(prefill.isbn, prefill.result)}
+        />
+      </div>
+    );
+  }
+
+  const resultList = (results: ScanResult[], isbn: string) => (
+    <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      {results.map((result, index) => (
+        <li
+          key={`${result.title}-${index}`}
+          className="flex flex-wrap items-center gap-3 px-4 py-3"
+        >
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{result.title}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {result.authors.join(", ")}
+              {result.publisher ? ` · ${result.publisher}` : ""}
+              {result.publicationYear ? ` · ${result.publicationYear}` : ""}
+            </p>
+            <p className="mt-0.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+              {t(`providers.${result.source}`)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => applyResult(result, isbn)}
+            className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+          >
+            {t("use")}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+
+  return (
+    <div className="space-y-6">
+      <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+
+      <section className="rounded-xl border border-border bg-card p-4">
+        <div className="relative aspect-video overflow-hidden rounded-lg bg-black">
+          <video
+            ref={videoRef}
+            className="h-full w-full object-cover"
+            muted
+            playsInline
+          />
+          {!scanning && (
+            <div className="absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-white/70">
+              {cameraError ? t("cameraError") : t("cameraIdle")}
+            </div>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {scanning ? (
+            <button
+              type="button"
+              onClick={stopCamera}
+              className="rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+            >
+              {t("stopCamera")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={startCamera}
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+            >
+              <Camera className="h-4 w-4" />
+              {t("startCamera")}
+            </button>
+          )}
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={keepScanning}
+              onChange={(event) => setKeepScanning(event.target.checked)}
+            />
+            {t("keepScanning")}
+          </label>
+          {message && <p className="text-sm text-red-600">{message}</p>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold">{t("queueTitle")}</h2>
+        {queue.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
+            {t("emptyQueue")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+            {queue.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center gap-2 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{item.isbn}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {item.status === "loading" && t("statusLoading")}
+                    {item.status === "error" && t("statusError")}
+                    {item.status === "none" && t("statusNone")}
+                    {item.status === "duplicate" &&
+                      t("alreadyInCatalogue", {
+                        title: item.duplicate?.title ?? "",
+                      })}
+                    {item.status === "ready" && item.results[0]?.title}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={item.status === "loading"}
+                  onClick={() => review(item)}
+                  className="rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  {t("review")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setQueue((previous) =>
+                      previous.filter((entry) => entry.id !== item.id),
+                    )
+                  }
+                  aria-label={common("remove")}
+                  className="rounded-md border border-border p-1.5 text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {reviewing && (
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">
+              {t("reviewTitle")}: {reviewing.isbn}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setReviewing(null)}
+              className="text-xs text-muted-foreground hover:underline"
+            >
+              {common("cancel")}
+            </button>
+          </div>
+
+          {reviewing.duplicate && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/20">
+              <p className="font-medium">
+                {t("alreadyInCatalogue", { title: reviewing.duplicate.title })}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <Link
+                  href={`/catalogue/${reviewing.duplicate.id}`}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("viewExisting")}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const first = reviewing.results[0];
+                    if (first) {
+                      applyResult(first, reviewing.isbn);
+                    } else {
+                      manualEntry(reviewing.isbn);
+                    }
+                  }}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("addAnyway")}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {reviewing.status === "loading" ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t("statusLoading")}
+            </p>
+          ) : reviewing.results.length > 0 ? (
+            resultList(reviewing.results, reviewing.isbn)
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm text-muted-foreground">{t("statusNone")}</p>
+              <button
+                type="button"
+                onClick={() => manualEntry(reviewing.isbn)}
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+              >
+                {t("manualAdd")}
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="rounded-xl border border-border bg-card p-4">
+        <h2 className="mb-3 text-sm font-semibold">{t("manualSearchTitle")}</h2>
+        <form onSubmit={runSearch} className="flex flex-wrap gap-2">
+          <select
+            value={searchMode}
+            onChange={(event) =>
+              setSearchMode(event.target.value as "isbn" | "title")
+            }
+            className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
+          >
+            <option value="isbn">{t("searchIsbn")}</option>
+            <option value="title">{t("searchTitle")}</option>
+          </select>
+          <input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            required
+            placeholder={
+              searchMode === "isbn" ? t("isbnPlaceholder") : t("titlePlaceholder")
+            }
+            className="min-w-56 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+          <button
+            type="submit"
+            disabled={searching}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          >
+            <Search className="h-4 w-4" />
+            {searching ? t("searching") : t("search")}
+          </button>
+        </form>
+
+        {searchError && <p className="mt-2 text-sm text-red-600">{searchError}</p>}
+
+        {searchDuplicate && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/20">
+            <p>
+              {t("alreadyInCatalogue", { title: searchDuplicate.title })}
+            </p>
+            <Link
+              href={`/catalogue/${searchDuplicate.id}`}
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              {t("viewExisting")}
+            </Link>
+          </div>
+        )}
+
+        {searchResults && searchResults.length > 0 && (
+          <div className="mt-3">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("resultsTitle")}
+            </h3>
+            {resultList(searchResults, searchQuery)}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => manualEntry("")}
+          className="mt-3 text-sm text-muted-foreground hover:underline"
+        >
+          {t("manualEntry")}
+        </button>
+      </section>
+    </div>
+  );
+}

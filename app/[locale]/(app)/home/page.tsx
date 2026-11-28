@@ -48,7 +48,7 @@ export default async function HomePage({
   ];
 
   const quickActions = [
-    { label: t("scanBarcode"), href: "/catalogue", icon: ScanLine },
+    { label: t("scanBarcode"), href: "/scan", icon: ScanLine },
     { label: t("manualAdd"), href: "/catalogue/new", icon: Plus },
     { label: t("export"), href: "/export", icon: Download },
     { label: t("statistics"), href: "/statistics", icon: BarChart3 },

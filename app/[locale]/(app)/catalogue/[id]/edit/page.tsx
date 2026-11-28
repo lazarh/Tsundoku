@@ -69,6 +69,7 @@ export default async function EditBookPage({
       .map((entry) => entry.author.name)
       .join(", "),
     collectionIds: book.collections.map((entry) => entry.collectionId),
+    coverPath: book.coverPath,
   };
 
   return (

@@ -12,6 +12,7 @@ import {
   STATUS_VALUES,
 } from "@/lib/options";
 import { archiveSchema, bookSchema } from "@/lib/validation";
+import { saveImageFromUrl, saveUploadedImage } from "@/lib/storage";
 
 export type BookActionState = { error?: string };
 
@@ -131,6 +132,16 @@ export async function saveBook(
   const data = parsed.data;
   const authorIds = await resolveAuthors(familyId, data.authorNames);
 
+  const coverUpload = formData.get("cover");
+  const coverUrl = optionalString(formData.get("coverUrl"));
+  let coverPath: string | undefined;
+
+  if (coverUpload instanceof File && coverUpload.size > 0) {
+    coverPath = (await saveUploadedImage(coverUpload)) ?? undefined;
+  } else if (coverUrl) {
+    coverPath = (await saveImageFromUrl(coverUrl)) ?? undefined;
+  }
+
   const collections = await prisma.collection.findMany({
     where: { familyId, id: { in: data.collectionIds } },
     select: { id: true },
@@ -156,6 +167,7 @@ export async function saveBook(
     conditionNotes: data.conditionNotes,
     shelfLocation: data.shelfLocation,
     status: wishlist ? "WISHLIST" : data.status,
+    coverPath,
   };
 
   if (id) {

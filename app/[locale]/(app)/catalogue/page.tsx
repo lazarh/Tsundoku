@@ -347,11 +347,17 @@ export default async function CataloguePage({
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {visible.map((book) => (
             <li key={book.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
-                {book.mediaType === "BOOK"
-                  ? "BK"
-                  : book.mediaType.slice(0, 2)}
-              </div>
+              {book.coverPath ? (
+                <img
+                  src={`/api/images/${book.coverPath}`}
+                  alt=""
+                  className="h-12 w-8 shrink-0 rounded object-cover"
+                />
+              ) : (
+                <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
+                  {book.mediaType === "BOOK" ? "BK" : book.mediaType.slice(0, 2)}
+                </div>
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link

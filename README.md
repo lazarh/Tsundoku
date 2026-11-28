@@ -66,6 +66,8 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 | `NEXT_PUBLIC_APP_URL` | Public base URL of the app |
 | `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
+| `GOOGLE_BOOKS_API_KEY` | Optional Google Books API key (raises rate limits for metadata lookups) |
+| `COBISS_URL` | Optional Cobiss search URL template with `{query}` (default: Bulgarian Cobiss search) |
 
 ### Production (Docker Compose)
 
@@ -123,7 +125,8 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 - **M2 — Core Catalogue:** done (manual book CRUD with archive, authors + aliases + merge, collections, catalogue search/filter/sort).
 - **M3 — Series:** done (series CRUD, contiguous slots, drag-and-drop reordering, total management).
 - **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
-- **M5 — Scanning & Metadata:** next.
+- **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, provider chain with Cobiss/Open Library/Google Books, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
+- **M6 — Analytics & Data:** next.
 
 ## License
 

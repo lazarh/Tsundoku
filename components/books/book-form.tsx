@@ -35,6 +35,8 @@ export type BookFormInitial = {
   status?: string;
   authorsText?: string;
   collectionIds?: string[];
+  coverUrl?: string;
+  coverPath?: string | null;
 };
 
 type CollectionOption = { id: string; name: string };
@@ -95,6 +97,12 @@ export function BookForm({
       <input type="hidden" name="locale" value={locale} />
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       {listId && <input type="hidden" name="listId" value={listId} />}
+      {initial?.coverUrl && (
+        <input type="hidden" name="coverUrl" value={initial.coverUrl} />
+      )}
+      {initial?.coverUrl && (
+        <input type="hidden" name="coverUrl" value={initial.coverUrl} />
+      )}
 
       <Section title={t("sections.identity")}>
         <div className="sm:col-span-2">
@@ -443,9 +451,32 @@ export function BookForm({
           )}
         </div>
 
-        <p className="text-xs text-muted-foreground sm:col-span-2">
-          {t("coverDeferred")}
-        </p>
+        <div className="sm:col-span-2">
+          <label htmlFor="cover" className={labelClass}>
+            {t("fields.cover")}
+          </label>
+          {(initial?.coverPath || initial?.coverUrl) && (
+            <img
+              src={
+                initial.coverPath
+                  ? `/api/images/${initial.coverPath}`
+                  : initial.coverUrl
+              }
+              alt=""
+              className="mb-2 h-32 w-auto rounded-md border border-border object-cover"
+            />
+          )}
+          <input
+            id="cover"
+            name="cover"
+            type="file"
+            accept="image/*"
+            className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border file:border-border file:bg-muted file:px-3 file:py-1.5 file:text-sm"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("coverHelp")}
+          </p>
+        </div>
       </Section>
 
       {errorMessage && <p className="text-sm text-red-600">{errorMessage}</p>}
