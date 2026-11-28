@@ -20,6 +20,7 @@ model User {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   displayName   String?      @default("")
+  metadataMode  String?      @default("serper")
   sessions      Session[]
   accounts      Account[]
   members       Member[]
@@ -380,4 +381,16 @@ model BookAuthor {
   @@id([bookId, authorId])
   @@index([authorId])
   @@map("book_author")
+}
+
+/// Cached Serper + OpenAI metadata, keyed by ISBN or normalized query.
+/// Book metadata does not change, so entries are kept indefinitely.
+model MetadataCache {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  payload   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("metadata_cache")
 }

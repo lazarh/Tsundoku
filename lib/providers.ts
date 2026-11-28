@@ -1,10 +1,7 @@
 import { LANGUAGE_CODES } from "@/lib/languages";
+import { lookupAiByIsbn, lookupAiByTitle } from "@/lib/metadata-ai";
 
-export type MetadataSource = "openlibrary" | "googlebooks";
-
-export function containsCyrillic(value: string): boolean {
-  return /[\u0400-\u04FF]/.test(value);
-}
+export type MetadataSource = "openlibrary" | "googlebooks" | "serper";
 
 export type MetadataResult = {
   source: MetadataSource;
@@ -16,14 +13,9 @@ export type MetadataResult = {
   languageCode?: string;
   numPages?: number;
   coverUrl?: string;
-  /** Google Books volume id, used to look up the localized title. */
-  googleId?: string;
 };
 
-export type LocalizedPageMetadata = {
-  title: string;
-  authors?: string[];
-};
+export type MetadataMode = "serper" | "google";
 
 const FETCH_OPTIONS: RequestInit = {
   cache: "no-store",
@@ -71,7 +63,6 @@ function clean(value: unknown): string | undefined {
 }
 
 type GoogleVolume = {
-  id?: string;
   volumeInfo?: {
     title?: string;
     subtitle?: string;
@@ -116,7 +107,6 @@ async function googleBooks(query: string, maxResults = 8): Promise<MetadataResul
           coverUrl: (
             info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail
           )?.replace(/^http:/, "https:"),
-          googleId: item.id,
         };
       });
   } catch (error) {
@@ -216,217 +206,35 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
   }
 }
 
-function decodeHtmlEntities(value: string): string {
-  return value
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&nbsp;/g, " ");
-}
-
 /**
- * Google Books pages may be served as windows-1251. Decode using the charset
- * from the Content-Type header (or the document's meta charset).
- */
-export function decodeHtmlBody(
-  buffer: Uint8Array,
-  contentType: string,
-): string {
-  const bytes = Buffer.from(buffer);
-  const head = bytes.subarray(0, 2048).toString("latin1");
-  const headerCharset = contentType.match(/charset=["']?([^\s;"']+)/i)?.[1];
-  const metaCharset = head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1];
-  const charset = (headerCharset ?? metaCharset ?? "utf-8").toLowerCase();
-
-  try {
-    return new TextDecoder(charset).decode(bytes);
-  } catch {
-    return bytes.toString("utf-8");
-  }
-}
-
-/**
- * The Google Books API returns a transliterated title for some Bulgarian
- * editions, but the localized volume page exposes the Cyrillic title in
- * `og:title` (and often the author in the page `<title>`). Parse it so we can
- * either find a Cyrillic API record or merge the localized values.
- */
-export function parseGooglePageMetadata(
-  html: string,
-): LocalizedPageMetadata | undefined {
-  const ogMatch =
-    html.match(
-      /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i,
-    ) ??
-    html.match(
-      /<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:title["']/i,
-    );
-  const ogTitle = ogMatch ? decodeHtmlEntities(ogMatch[1]).trim() : "";
-
-  const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
-  const pageTitle = titleMatch
-    ? decodeHtmlEntities(titleMatch[1])
-        .replace(/\s*-\s*Google (Книги|Books)\s*$/i, "")
-        .trim()
-    : "";
-  const parts = pageTitle.split(/\s+-\s+/);
-
-  const title = ogTitle || parts[0];
-  if (!title || !containsCyrillic(title)) return undefined;
-
-  const parsedAuthors = parts
-    .slice(1)
-    .join(" - ")
-    .split(/\s*,\s*/)
-    .map((author) => author.trim())
-    .filter(Boolean);
-
-  return {
-    title,
-    authors:
-      parsedAuthors.length > 0 && parsedAuthors.some(containsCyrillic)
-        ? parsedAuthors
-        : undefined,
-  };
-}
-
-/**
- * Fetches the localized Google Books volume page. The page may be served as
- * windows-1251, so decode using its declared charset.
- */
-async function googleVolumeLocalized(
-  googleId: string,
-): Promise<LocalizedPageMetadata | undefined> {
-  try {
-    const response = await fetch(
-      `https://books.google.com/books?id=${encodeURIComponent(googleId)}&hl=bg`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-        headers: {
-          "User-Agent": "Tsundoku/0.1 (family library catalogue)",
-          Accept: "text/html",
-        },
-      },
-    );
-    if (!response.ok) return undefined;
-
-    const html = decodeHtmlBody(
-      new Uint8Array(await response.arrayBuffer()),
-      response.headers.get("content-type") ?? "",
-    );
-    return parseGooglePageMetadata(html);
-  } catch {
-    return undefined;
-  }
-}
-
-function sortEnriched(
-  candidates: MetadataResult[],
-  targetYear: number | undefined,
-  isbn: string,
-): MetadataResult[] {
-  const sorted = [...candidates].sort((a, b) =>
-    targetYear == null
-      ? 0
-      : Math.abs((a.publicationYear ?? 0) - targetYear) -
-        Math.abs((b.publicationYear ?? 0) - targetYear),
-  );
-
-  const seen = new Set<string>();
-  return sorted
-    .filter((result) => {
-      const key = result.title.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, 3)
-    .map((result) => ({ ...result, isbn }));
-}
-
-/**
- * Google often stores Bulgarian editions with a transliterated title (e.g.
- * "Vremeubežište") while another record carries the Cyrillic title. When the
- * app locale is Bulgarian, find the Cyrillic record, keeping the scanned ISBN.
- */
-async function enrichBulgarian(
-  isbn: string,
-  google: MetadataResult[],
-  locale?: string,
-): Promise<MetadataResult[]> {
-  if (locale !== "bg" || google.length === 0) return google;
-
-  const top = google[0];
-  const isBulgarian =
-    top.languageCode === "bg" ||
-    isbn.startsWith("978954") ||
-    isbn.startsWith("978619");
-
-  if (!isBulgarian || containsCyrillic(top.title)) return google;
-
-  const localized = top.googleId
-    ? await googleVolumeLocalized(top.googleId)
-    : undefined;
-
-  const queries: string[] = [];
-  if (localized) queries.push(`intitle:${localized.title}`);
-  const latinTitle = top.title.replace(/"/g, "").trim();
-  if (latinTitle) queries.push(`intitle:${latinTitle}`);
-
-  for (const query of queries) {
-    const candidates = await googleBooks(query, 12);
-    const cyrillic = candidates.filter(
-      (candidate) =>
-        candidate.languageCode === "bg" && containsCyrillic(candidate.title),
-    );
-    if (cyrillic.length > 0) {
-      return sortEnriched(cyrillic, top.publicationYear, isbn);
-    }
-  }
-
-  // No separate Cyrillic API record: use the localized page metadata itself.
-  if (localized) {
-    return [
-      {
-        ...top,
-        title: localized.title,
-        authors:
-          localized.authors && localized.authors.length > 0
-            ? localized.authors
-            : top.authors,
-        isbn,
-      },
-      ...google.slice(1),
-    ];
-  }
-
-  return google;
-}
-
-/**
- * ISBN lookup: Google Books first (requires GOOGLE_BOOKS_API_KEY for reliable
- * quota; without it the anonymous quota is quickly exhausted), Open Library as
- * the fallback.
+ * ISBN lookup: Serper + OpenAI by default (when configured), otherwise Google
+ * Books with Open Library as the fallback.
  */
 export async function lookupByIsbn(
   isbn: string,
-  options?: { locale?: string },
+  options?: { locale?: string; mode?: MetadataMode },
 ): Promise<MetadataResult[]> {
-  const google = await googleBooks(`isbn:${isbn}`);
-  if (google.length > 0) {
-    return enrichBulgarian(isbn, google, options?.locale);
+  if (options?.mode !== "google") {
+    const ai = await lookupAiByIsbn(isbn, options?.locale);
+    if (ai.length > 0) return ai;
   }
+
+  const google = await googleBooks(`isbn:${isbn}`);
+  if (google.length > 0) return google;
+
   return openLibraryByIsbn(isbn);
 }
 
-/** Title lookup: Google Books and Open Library, merged. */
+/** Title lookup: Serper + OpenAI when selected, otherwise Google + Open Library. */
 export async function lookupByTitle(
   query: string,
-  options?: { locale?: string },
+  options?: { locale?: string; mode?: MetadataMode },
 ): Promise<MetadataResult[]> {
+  if (options?.mode !== "google") {
+    const ai = await lookupAiByTitle(query, options?.locale);
+    if (ai.length > 0) return ai;
+  }
+
   const [google, openLibrary] = await Promise.all([
     googleBooks(query),
     openLibraryByTitle(query),
@@ -438,16 +246,7 @@ export async function lookupByTitle(
     if (!merged.has(key)) merged.set(key, result);
   }
 
-  const results = [...merged.values()];
-  if (options?.locale === "bg") {
-    results.sort(
-      (a, b) =>
-        Number(containsCyrillic(b.title)) - Number(containsCyrillic(a.title)) ||
-        a.title.localeCompare(b.title),
-    );
-  } else {
-    results.sort((a, b) => a.title.localeCompare(b.title));
-  }
-
-  return results.slice(0, 12);
+  return [...merged.values()]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .slice(0, 12);
 }

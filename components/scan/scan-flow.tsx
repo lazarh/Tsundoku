@@ -11,7 +11,7 @@ import { BookForm, type BookFormInitial } from "@/components/books/book-form";
 import { normalizeIsbn } from "@/lib/isbn";
 
 type ScanResult = {
-  source: "openlibrary" | "googlebooks";
+  source: "openlibrary" | "googlebooks" | "serper";
   title: string;
   authors: string[];
   publisher?: string;

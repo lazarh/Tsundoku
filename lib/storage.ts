@@ -4,58 +4,87 @@ import path from "node:path";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
-const ALLOWED_COVER_HOSTS = new Set([
-  "covers.openlibrary.org",
-  "books.google.com",
-  "books.googleusercontent.com",
-]);
+/** Resolves a stored image path safely inside IMAGES_DIR. */
+export function resolveImagePath(relativePath: string): string | null {
+  const directory = path.resolve(process.env.IMAGES_DIR ?? "./data/images");
+  const target = path.resolve(directory, relativePath);
 
-export function imagesDir(): string {
-  return path.resolve(process.env.IMAGES_DIR ?? "./data/images");
+  if (!target.startsWith(`${directory}${path.sep}`)) return null;
+  return target;
 }
 
-export function resolveImagePath(relative: string): string | null {
-  const base = imagesDir();
-  const full = path.resolve(base, relative);
-  if (full !== base && !full.startsWith(`${base}${path.sep}`)) return null;
-  return full;
-}
+const EXTENSION_BY_TYPE: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
 
-function extensionFor(contentType: string): string {
-  if (contentType.includes("png")) return ".png";
-  if (contentType.includes("webp")) return ".webp";
-  if (contentType.includes("gif")) return ".gif";
-  return ".jpg";
-}
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
-export async function saveImageBuffer(
-  buffer: Buffer,
-  extension: string,
-): Promise<string> {
-  const directory = imagesDir();
-  await mkdir(directory, { recursive: true });
-  const name = `${randomUUID()}${extension}`;
-  await writeFile(path.join(directory, name), buffer);
-  return name;
-}
-
-export async function saveImageFromUrl(url: string): Promise<string | null> {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
+    return true;
   }
+  if (host === "::1" || /^(fc|fd|fe80)/.test(host)) return true;
 
-  if (!["http:", "https:"].includes(parsed.protocol)) return null;
-  if (!ALLOWED_COVER_HOSTS.has(parsed.hostname)) return null;
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4) return false;
+
+  const a = Number(ipv4[1]);
+  const b = Number(ipv4[2]);
+
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+/**
+ * Rejects non-HTTPS URLs and private/local hosts so user- or model-supplied
+ * cover URLs cannot be used for SSRF.
+ */
+export function isBlockedImageHost(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return true;
+    return isPrivateHostname(parsed.hostname);
+  } catch {
+    return true;
+  }
+}
+
+async function saveBuffer(
+  buffer: Buffer,
+  contentType: string,
+): Promise<string | null> {
+  const extension = EXTENSION_BY_TYPE[contentType.split(";")[0]];
+  if (!extension) return null;
+
+  const directory = path.resolve(process.env.IMAGES_DIR ?? "./data/images");
+  await mkdir(directory, { recursive: true });
+
+  const filename = `${randomUUID()}.${extension}`;
+  await writeFile(path.join(directory, filename), buffer);
+  return filename;
+}
+
+/** Downloads a cover image (Google Books, Serper image result, …) to local storage. */
+export async function saveImageFromUrl(url: string): Promise<string | null> {
+  if (isBlockedImageHost(url)) return null;
 
   try {
-    const response = await fetch(parsed, {
+    const response = await fetch(url, {
       signal: AbortSignal.timeout(10_000),
       headers: { "User-Agent": "Tsundoku/0.1 (self-hosted library)" },
     });
+
     if (!response.ok) return null;
+    if (isBlockedImageHost(response.url)) return null;
 
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.startsWith("image/")) return null;
@@ -65,7 +94,7 @@ export async function saveImageFromUrl(url: string): Promise<string | null> {
       return null;
     }
 
-    return saveImageBuffer(buffer, extensionFor(contentType));
+    return saveBuffer(buffer, contentType);
   } catch {
     return null;
   }
@@ -76,5 +105,5 @@ export async function saveUploadedImage(file: File): Promise<string | null> {
   if (file.size === 0 || file.size > MAX_IMAGE_BYTES) return null;
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  return saveImageBuffer(buffer, extensionFor(file.type));
+  return saveBuffer(buffer, file.type);
 }

@@ -403,7 +403,13 @@
     "saved": "Профилът е запазен",
     "saveFailed": "Профилът не можа да бъде запазен.",
     "statsTitle": "Вашата статистика",
-    "booksAdded": "Добавени книги"
+    "booksAdded": "Добавени книги",
+    "metadataSource": "Източник на метаданни",
+    "metadataSerper": "Serper + AI",
+    "metadataSerperDescription": "Търсене в мрежата и AI извличане — най-добре за български/кирилски метаданни и корици.",
+    "metadataGoogle": "Google Books",
+    "metadataGoogleDescription": "Използва Google Books API. Някои български издания са с транслитерирани заглавия.",
+    "metadataUnavailable": "Serper + AI не е налично, докато SERPER_API_KEY и OPENAI_API_KEY не бъдат конфигурирани."
   },
   "scan": {
     "title": "Сканиране и добавяне",
@@ -441,7 +447,8 @@
     "manualEntry": "Въведи ръчно",
     "providers": {
       "openlibrary": "Open Library",
-      "googlebooks": "Google Books"
+      "googlebooks": "Google Books",
+      "serper": "Serper + AI"
     }
   },
   "statistics": {

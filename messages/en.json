@@ -403,7 +403,13 @@
     "saved": "Profile saved",
     "saveFailed": "Could not save your profile.",
     "statsTitle": "Your statistics",
-    "booksAdded": "Books added"
+    "booksAdded": "Books added",
+    "metadataSource": "Metadata source",
+    "metadataSerper": "Serper + AI",
+    "metadataSerperDescription": "Web search plus AI extraction — best for Bulgarian/Cyrillic metadata and covers.",
+    "metadataGoogle": "Google Books",
+    "metadataGoogleDescription": "Uses the Google Books API. Some Bulgarian editions have transliterated titles.",
+    "metadataUnavailable": "Serper + AI is unavailable until SERPER_API_KEY and OPENAI_API_KEY are configured."
   },
   "scan": {
     "title": "Scan & add",
@@ -441,7 +447,8 @@
     "manualEntry": "Enter manually",
     "providers": {
       "openlibrary": "Open Library",
-      "googlebooks": "Google Books"
+      "googlebooks": "Google Books",
+      "serper": "Serper + AI"
     }
   },
   "statistics": {

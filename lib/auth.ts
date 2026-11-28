@@ -113,6 +113,11 @@ export const auth = betterAuth({
         required: false,
         defaultValue: "",
       },
+      metadataMode: {
+        type: "string",
+        required: false,
+        defaultValue: "serper",
+      },
     },
   },
   plugins: [

@@ -30,7 +30,7 @@ An application for cataloguing books, magazines, and other printed media, suppor
 | Barcode Scanning | `@zxing/library` + `getUserMedia()` webcam feed |
 | Drag & Drop | dnd-kit (series slot reordering) |
 | Forms & Validation | react-hook-form + zod |
-| HTML Parsing | — (Cobiss removed; bot-protected) |
+| Metadata APIs | Serper (web search) + OpenAI (extraction); Google Books; Open Library |
 | CSV Export | Hand-rolled writer (no third-party library) |
 | Tests | Vitest (unit) + Playwright (e2e) + Prisma integration |
 | Deployment | Docker Compose (app + PostgreSQL + data volume) |
@@ -229,10 +229,10 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 1. **Scan:** Capture barcode from the webcam feed via ZXing (`EAN-13`, `EAN-8`, `UPC-A`, `UPC-E`, `Code-128`, `Code-39`).
 2. **Validate & Normalize:** Any payload from any supported symbology that passes the ISBN checksum is accepted (covers ISBNs printed as Code-128/39); ISBN-10 is converted to ISBN-13. Everything else is rejected with "Not a book barcode".
 3. **Duplicate Check:** Check the family library by ISBN/ISSN or normalized Title + Author. If found, prompt to view/edit the existing record or proceed anyway.
-4. **Provider Lookup Chain:**
-   1. **Google Books API** (requires `GOOGLE_BOOKS_API_KEY`; the anonymous quota is quickly exhausted)
-   2. **Open Library** *(fallback)*
-   * Cobiss was evaluated and removed: its catalogue is protected by a browser bot challenge, so server-side lookup cannot work. WorldCat remains a dormant config point (no WSKey in Phase 1).
+4. **Metadata Lookup (per-user setting, Profile):**
+   * **Serper + AI (default):** Serper web search for the ISBN (or title), then OpenAI extraction into structured metadata (title, authors, publisher, year, language, pages) using the original script — Cyrillic for Bulgarian books. Cover selected from Serper image results.
+   * **Google Books:** Google Books API with Open Library fallback.
+   * Serper + AI falls back to Google Books when keys are missing or the lookup fails. Results are cached in the database by ISBN/query.
 5. **Selection & Creation:**
    * Multiple results → selection list (`title`, `author`, `publisher`, `year`).
    * Accept → prefilled `Book` form + auto-fetched cover (Open Library/Google Books).

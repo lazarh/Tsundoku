@@ -69,7 +69,11 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 | `REGISTRATION_INVITE_CODE` | Optional; when set, sign-up requires this invitation code |
 | `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
-| `GOOGLE_BOOKS_API_KEY` | Google Books API key used for metadata lookups (recommended; the anonymous quota is exhausted quickly) |
+| `GOOGLE_BOOKS_API_KEY` | Google Books API key (Google Books metadata mode) |
+| `SERPER_API_KEY` | Serper.dev API key (Serper + AI mode) |
+| `OPENAI_API_KEY` | OpenAI API key for metadata extraction (Serper + AI mode) |
+| `OPENAI_MODEL` | Extraction model (default `gpt-4o-mini`) |
+| `OPENAI_BASE_URL` | Optional OpenAI-compatible base URL (e.g. a local model) |
 
 ### Production (Docker Compose)
 
@@ -88,6 +92,9 @@ The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app con
 2. Environment variables:
    - `PUBLIC_URL=https://your-domain.example`
    - `GOOGLE_BOOKS_API_KEY=<key>`
+   - `SERPER_API_KEY=<key>`
+   - `OPENAI_API_KEY=<key>`
+   - optionally `OPENAI_MODEL`, `OPENAI_BASE_URL`
    - `REGISTRATION_INVITE_CODE=<code>` (optional; restricts sign-up)
    - optionally `APP_PORT`, `DB_NODE`, `APP_NODE`, `APP_IMAGE`
    - `DB_NODE`/`APP_NODE` must be **Swarm node hostnames** from `docker node ls` (e.g. `dev`), not DNS names like `dev.house.local` — a mismatch leaves Postgres Pending.
@@ -132,7 +139,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.
 - Catalogue search, filters, sort, pagination.
-- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via the Google Books API with Open Library as fallback.
+- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.
 
@@ -169,7 +176,9 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 
 ## Known Limitations
 
-- Google Books lookups need `GOOGLE_BOOKS_API_KEY`; without it the anonymous quota is quickly exhausted. Cobiss was removed — its catalogue is behind a bot challenge and cannot be scraped server-side.
+- Serper + AI requires `SERPER_API_KEY` and `OPENAI_API_KEY`; results (including the chosen cover URL) are cached in the `metadata_cache` table so each ISBN is only billed once.
+- Google Books mode needs `GOOGLE_BOOKS_API_KEY`; some Bulgarian editions have transliterated Latin titles in that mode.
+- Cobiss remains unsupported directly: its catalogue is behind an Anubis bot challenge and cannot be scraped server-side.
 - Camera scanning requires HTTPS (or localhost); plain-HTTP origins do not expose `getUserMedia`.
 - Batch scanning queues items for one-at-a-time review rather than bulk saving.
 - Backup covers database records only; image files stay in `IMAGES_DIR`.
