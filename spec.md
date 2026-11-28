@@ -159,6 +159,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 ### Add Book
 * **Scan Barcode (browser camera + ZXing):**
   * **Modes:** Single scan and continuous/batch scan (scan multiple books in sequence, queue results, review before saving).
+  * **Camera UX:** Live viewfinder with an animated scan line and "Scanning…" indicator; each successful decode flashes the ISBN with a beep/vibration. Devices with a torch get a flashlight toggle, and the stream requests 1080p with continuous autofocus. A low-light hint appears if nothing is detected for 10 seconds.
   * **Batch Review:** Saving a reviewed item keeps the scan queue on screen and removes only that item. The queue can also be created in one action ("Create all books"), which skips duplicate ISBNs and items without metadata.
   * **Validation:** Validate EAN/ISBN checksums; normalize ISBN-10 → ISBN-13; reject non-book barcodes.
   * **Duplicate Detection:** Check by ISBN/ISSN or Title + Author within the family. If already catalogued, prompt *"already in catalogue"* with options to view/edit the existing record or add anyway.

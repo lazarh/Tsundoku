@@ -1,9 +1,6 @@
 "use client";
 
-/* eslint-disable react-hooks/refs -- reader/video refs are only accessed from
-   event handlers and effects, never during render. */
-
-import { Camera, Loader2, Search, X } from "lucide-react";
+import { Camera, Flashlight, FlashlightOff, Loader2, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -41,6 +38,12 @@ type QueueItem = {
 
 type CollectionOption = { id: string; name: string };
 
+type TorchCapabilities = MediaTrackCapabilities & {
+  torch?: boolean;
+  focusMode?: string[];
+  exposureMode?: string[];
+};
+
 function initialFrom(isbn: string, result?: ScanResult): BookFormInitial {
   return {
     title: result?.title ?? "",
@@ -69,12 +72,25 @@ export function ScanFlow({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const readerRef = useRef<{ reset: () => void } | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const slowHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startingRef = useRef(false);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const handlerRef = useRef<(code: string) => void>(() => {});
 
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState(false);
   const [keepScanning, setKeepScanning] = useState(true);
+  const [torchAvailable, setTorchAvailable] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [slowHint, setSlowHint] = useState(false);
+  const [flashDetected, setFlashDetected] = useState(false);
+  const [lastDetection, setLastDetection] = useState<{
+    code: string;
+    at: number;
+  } | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [reviewing, setReviewing] = useState<QueueItem | null>(null);
   const [prefill, setPrefill] = useState<{
@@ -147,6 +163,41 @@ export function ScanFlow({
     }
   }
 
+  function startSlowHintTimer() {
+    if (slowHintTimerRef.current) clearTimeout(slowHintTimerRef.current);
+    slowHintTimerRef.current = setTimeout(() => setSlowHint(true), 10_000);
+  }
+
+  function clearSlowHintTimer() {
+    if (slowHintTimerRef.current) clearTimeout(slowHintTimerRef.current);
+    slowHintTimerRef.current = null;
+  }
+
+  function playFeedback() {
+    const context = audioRef.current;
+    if (context) {
+      try {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 1180;
+        gain.gain.setValueAtTime(0.0001, context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.08, context.currentTime + 0.01);
+        gain.gain.exponentialRampToValueAtTime(
+          0.0001,
+          context.currentTime + 0.12,
+        );
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start();
+        oscillator.stop(context.currentTime + 0.13);
+      } catch {
+        // Audio feedback is best-effort.
+      }
+    }
+    navigator.vibrate?.(50);
+  }
+
   function handleCode(raw: string) {
     const isbn = normalizeIsbn(raw);
     if (!isbn) {
@@ -161,6 +212,13 @@ export function ScanFlow({
     lastScanRef.current = { code: isbn, at: now };
     setMessage(null);
     setSuccess(null);
+    setLastDetection({ code: isbn, at: now });
+    setFlashDetected(true);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => setFlashDetected(false), 900);
+    setSlowHint(false);
+    startSlowHintTimer();
+    playFeedback();
 
     const id = `${isbn}-${now}`;
     setQueue((previous) => [
@@ -169,11 +227,7 @@ export function ScanFlow({
     ]);
     void lookupItem(id, isbn);
 
-    if (!keepScanning) {
-      readerRef.current?.reset();
-      readerRef.current = null;
-      setScanning(false);
-    }
+    if (!keepScanning) stopCamera();
   }
 
   useEffect(() => {
@@ -181,36 +235,140 @@ export function ScanFlow({
   });
 
   async function startCamera() {
+    if (startingRef.current || scanning) return;
+    startingRef.current = true;
     setCameraError(false);
     setMessage(null);
+
     try {
-      const { BrowserMultiFormatReader } = await import("@zxing/library");
-      const reader = new BrowserMultiFormatReader();
+      const { BrowserMultiFormatReader, BarcodeFormat, DecodeHintType } =
+        await import("@zxing/library");
+
+      const hints = new Map();
+      hints.set(DecodeHintType.TRY_HARDER, true);
+      hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+        BarcodeFormat.EAN_13,
+        BarcodeFormat.EAN_8,
+        BarcodeFormat.UPC_A,
+        BarcodeFormat.UPC_E,
+        BarcodeFormat.CODE_128,
+        BarcodeFormat.CODE_39,
+      ]);
+
+      const reader = new BrowserMultiFormatReader(hints, 200);
       readerRef.current = reader;
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
+        audio: false,
+      });
+      streamRef.current = stream;
+
+      const video = videoRef.current;
+      if (!video) {
+        stream.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        return;
+      }
+
+      const track = stream.getVideoTracks()[0];
+      const capabilities = track?.getCapabilities?.() as
+        | TorchCapabilities
+        | undefined;
+      setTorchAvailable(Boolean(capabilities?.torch));
+
+      try {
+        const advanced: MediaTrackConstraintSet[] = [];
+        if (capabilities?.focusMode?.includes("continuous")) {
+          advanced.push({ focusMode: "continuous" } as MediaTrackConstraintSet);
+        }
+        if (capabilities?.exposureMode?.includes("continuous")) {
+          advanced.push({
+            exposureMode: "continuous",
+          } as MediaTrackConstraintSet);
+        }
+        if (advanced.length > 0) await track.applyConstraints({ advanced });
+      } catch {
+        // Continuous autofocus/exposure is optional.
+      }
+
+      if (!audioRef.current) {
+        const AudioContextClass =
+          window.AudioContext ??
+          (
+            window as unknown as {
+              webkitAudioContext?: typeof AudioContext;
+            }
+          ).webkitAudioContext;
+        if (AudioContextClass) audioRef.current = new AudioContextClass();
+      }
+      void audioRef.current?.resume();
+
+      video.srcObject = stream;
+      await video.play();
+      setScanning(true);
+      startSlowHintTimer();
+
       reader
-        .decodeFromVideoDevice(null, videoRef.current, (result) => {
+        .decodeFromStream(stream, video, (result) => {
           if (result) handlerRef.current(result.getText());
         })
         .catch(() => {
-          setCameraError(true);
-          setScanning(false);
+          if (streamRef.current) {
+            setCameraError(true);
+            setScanning(false);
+          }
         });
-      setScanning(true);
     } catch {
       setCameraError(true);
+      setScanning(false);
+    } finally {
+      startingRef.current = false;
     }
   }
 
   function stopCamera() {
     readerRef.current?.reset();
     readerRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
     setScanning(false);
+    setTorchOn(false);
+    setTorchAvailable(false);
+    setSlowHint(false);
+    clearSlowHintTimer();
+  }
+
+  async function toggleTorch() {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next }],
+      } as unknown as MediaTrackConstraints);
+      setTorchOn(next);
+    } catch {
+      setTorchAvailable(false);
+    }
   }
 
   useEffect(() => {
     return () => {
       readerRef.current?.reset();
       readerRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+      clearSlowHintTimer();
+      void audioRef.current?.close();
+      audioRef.current = null;
     };
   }, []);
 
@@ -375,7 +533,39 @@ export function ScanFlow({
               {cameraError ? t("cameraError") : t("cameraIdle")}
             </div>
           )}
+
+          {scanning && (
+            <>
+              <div className="pointer-events-none absolute inset-5 rounded-xl border border-white/25" />
+              <div className="pointer-events-none absolute inset-5 overflow-hidden rounded-xl">
+                <div className="scan-line absolute inset-x-0 top-1/2 h-0.5 bg-emerald-400 shadow-[0_0_14px_3px_rgba(52,211,153,0.65)]" />
+              </div>
+              <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-2 rounded-full bg-black/60 px-3 py-1 text-xs font-medium text-white">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                {t("scanning")}
+              </div>
+            </>
+          )}
+
+          {flashDetected && (
+            <div className="pointer-events-none absolute inset-0 flex items-end justify-center bg-emerald-400/15 p-4">
+              <p className="rounded-full bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white shadow-lg">
+                {t("detected", { isbn: lastDetection?.code ?? "" })}
+              </p>
+            </div>
+          )}
         </div>
+
+        {scanning && (
+          <p
+            className={`mt-2 text-xs ${
+              slowHint ? "text-amber-600" : "text-muted-foreground"
+            }`}
+          >
+            {slowHint ? t("lowLightHint") : t("pointAtBarcode")}
+          </p>
+        )}
+
         <div className="mt-3 flex flex-wrap items-center gap-3">
           {scanning ? (
             <button
@@ -395,6 +585,27 @@ export function ScanFlow({
               {t("startCamera")}
             </button>
           )}
+
+          {scanning && torchAvailable && (
+            <button
+              type="button"
+              onClick={toggleTorch}
+              aria-pressed={torchOn}
+              className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium ${
+                torchOn
+                  ? "border-amber-400 bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200"
+                  : "border-border hover:bg-muted"
+              }`}
+            >
+              {torchOn ? (
+                <FlashlightOff className="h-4 w-4" />
+              ) : (
+                <Flashlight className="h-4 w-4" />
+              )}
+              {t("torch")}
+            </button>
+          )}
+
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input
               type="checkbox"
@@ -403,6 +614,11 @@ export function ScanFlow({
             />
             {t("keepScanning")}
           </label>
+          {lastDetection && (
+            <p className="text-xs font-medium text-emerald-600">
+              {t("lastDetected", { isbn: lastDetection.code })}
+            </p>
+          )}
           {message && <p className="text-sm text-red-600">{message}</p>}
         </div>
       </section>

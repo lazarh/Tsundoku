@@ -455,7 +455,13 @@
     "createAllConfirm": "Create all {count} books in the catalogue?",
     "createAllSuccess": "Created: {created}. Skipped: {skipped}.",
     "creatingAll": "Creating…",
-    "bulkError": "Could not create the books. Try again."
+    "bulkError": "Could not create the books. Try again.",
+    "scanning": "Scanning…",
+    "pointAtBarcode": "Point the camera at the ISBN barcode",
+    "detected": "Detected {isbn}",
+    "lastDetected": "Last detected: {isbn}",
+    "torch": "Flashlight",
+    "lowLightHint": "Hard to read? Turn on the flashlight and hold the barcode steady."
   },
   "statistics": {
     "title": "Statistics",

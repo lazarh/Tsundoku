@@ -139,7 +139,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.
 - Catalogue search, filters, sort, pagination.
-- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers. Batch items stay queued after saving one and can be created in bulk.
+- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers. Batch items stay queued after saving one and can be created in bulk. The camera viewfinder shows live scan feedback, beeps on detection, and offers a flashlight toggle on supported devices.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.
 
