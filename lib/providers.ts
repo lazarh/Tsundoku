@@ -2,6 +2,10 @@ import { LANGUAGE_CODES } from "@/lib/languages";
 
 export type MetadataSource = "openlibrary" | "googlebooks";
 
+export function containsCyrillic(value: string): boolean {
+  return /[\u0400-\u04FF]/.test(value);
+}
+
 export type MetadataResult = {
   source: MetadataSource;
   title: string;
@@ -73,10 +77,10 @@ type GoogleVolume = {
   };
 };
 
-async function googleBooks(query: string): Promise<MetadataResult[]> {
+async function googleBooks(query: string, maxResults = 8): Promise<MetadataResult[]> {
   try {
     const response = await providerFetch(
-      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=8${googleKeyParam()}`,
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=${maxResults}${googleKeyParam()}`,
     );
     if (!response.ok) {
       console.warn(`[metadata] googlebooks responded ${response.status}`);
@@ -203,18 +207,78 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
 }
 
 /**
+ * Google often stores Bulgarian editions with a transliterated title (e.g.
+ * "Fizika na tagata") while other editions of the same book carry the Cyrillic
+ * title. When the app locale is Bulgarian, look those up by title and prefer
+ * them, keeping the scanned ISBN on the result.
+ */
+async function enrichBulgarian(
+  isbn: string,
+  google: MetadataResult[],
+  locale?: string,
+): Promise<MetadataResult[]> {
+  if (locale !== "bg" || google.length === 0) return google;
+
+  const top = google[0];
+  const isBulgarian =
+    top.languageCode === "bg" ||
+    isbn.startsWith("978954") ||
+    isbn.startsWith("978619");
+
+  if (!isBulgarian || containsCyrillic(top.title)) return google;
+
+  const title = top.title.replace(/"/g, "").trim();
+  if (!title) return google;
+
+  const candidates = await googleBooks(`intitle:${title}`, 12);
+  const cyrillic = candidates.filter(
+    (candidate) =>
+      candidate.languageCode === "bg" && containsCyrillic(candidate.title),
+  );
+
+  if (cyrillic.length === 0) return google;
+
+  const targetYear = top.publicationYear;
+  const sorted = [...cyrillic].sort((a, b) =>
+    targetYear == null
+      ? 0
+      : Math.abs((a.publicationYear ?? 0) - targetYear) -
+        Math.abs((b.publicationYear ?? 0) - targetYear),
+  );
+
+  const seen = new Set<string>();
+  return sorted
+    .filter((result) => {
+      const key = result.title.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 3)
+    .map((result) => ({ ...result, isbn }));
+}
+
+/**
  * ISBN lookup: Google Books first (requires GOOGLE_BOOKS_API_KEY for reliable
  * quota; without it the anonymous quota is quickly exhausted), Open Library as
  * the fallback.
  */
-export async function lookupByIsbn(isbn: string): Promise<MetadataResult[]> {
+export async function lookupByIsbn(
+  isbn: string,
+  options?: { locale?: string },
+): Promise<MetadataResult[]> {
   const google = await googleBooks(`isbn:${isbn}`);
-  if (google.length > 0) return google;
+  if (google.length > 0) {
+    return enrichBulgarian(isbn, google, options?.locale);
+  }
   return openLibraryByIsbn(isbn);
 }
 
 /** Title lookup: Google Books and Open Library, merged. */
-export async function lookupByTitle(query: string): Promise<MetadataResult[]> {
+export async function lookupByTitle(
+  query: string,
+  options?: { locale?: string },
+): Promise<MetadataResult[]> {
   const [google, openLibrary] = await Promise.all([
     googleBooks(query),
     openLibraryByTitle(query),
@@ -226,7 +290,16 @@ export async function lookupByTitle(query: string): Promise<MetadataResult[]> {
     if (!merged.has(key)) merged.set(key, result);
   }
 
-  return [...merged.values()]
-    .sort((a, b) => a.title.localeCompare(b.title))
-    .slice(0, 12);
+  const results = [...merged.values()];
+  if (options?.locale === "bg") {
+    results.sort(
+      (a, b) =>
+        Number(containsCyrillic(b.title)) - Number(containsCyrillic(a.title)) ||
+        a.title.localeCompare(b.title),
+    );
+  } else {
+    results.sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  return results.slice(0, 12);
 }

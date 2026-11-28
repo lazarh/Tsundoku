@@ -87,7 +87,7 @@ export function ScanFlow({
   async function lookupItem(id: string, isbn: string) {
     try {
       const response = await fetch(
-        `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}`,
+        `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}&lang=${encodeURIComponent(locale)}`,
       );
       if (!response.ok) throw new Error();
       const data = (await response.json()) as {
@@ -200,7 +200,7 @@ export function ScanFlow({
           return;
         }
         const response = await fetch(
-          `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}`,
+          `/api/scan/lookup?isbn=${encodeURIComponent(isbn)}&lang=${encodeURIComponent(locale)}`,
         );
         if (!response.ok) throw new Error();
         const data = (await response.json()) as {
@@ -214,7 +214,7 @@ export function ScanFlow({
         }
       } else {
         const response = await fetch(
-          `/api/scan/lookup?q=${encodeURIComponent(searchQuery)}`,
+          `/api/scan/lookup?q=${encodeURIComponent(searchQuery)}&lang=${encodeURIComponent(locale)}`,
         );
         if (!response.ok) throw new Error();
         const data = (await response.json()) as { results: ScanResult[] };

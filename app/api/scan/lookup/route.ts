@@ -12,12 +12,13 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const query = url.searchParams.get("q")?.trim();
+  const locale = url.searchParams.get("lang")?.trim() || undefined;
 
   if (query) {
     if (query.length < 2) {
       return NextResponse.json({ error: "invalid" }, { status: 400 });
     }
-    const results = await lookupByTitle(query);
+    const results = await lookupByTitle(query, { locale });
     return NextResponse.json({ results });
   }
 
@@ -36,6 +37,6 @@ export async function GET(request: Request) {
     select: { id: true, title: true },
   });
 
-  const results = await lookupByIsbn(isbn);
+  const results = await lookupByIsbn(isbn, { locale });
   return NextResponse.json({ isbn, duplicate, results });
 }
