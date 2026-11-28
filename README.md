@@ -77,6 +77,18 @@ docker compose up -d
 
 Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the standalone Next.js server with persistent database and image volumes. Set `AUTH_SECRET` in `.env` first.
 
+### Deploy to Docker Swarm
+
+On a Swarm manager with access to the `git.lazarh.work` registry:
+
+```bash
+./deploy.sh
+```
+
+The script creates the `tsundoku_db_password` and `tsundoku_auth_secret` secrets on first run, builds and pushes the app + migrate images, applies migrations as a one-shot service on the stack network, then deploys `stack.yml`. It aborts before touching the running app if migrations fail.
+
+Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_URL`, `DB_NODE`, `APP_NODE` (both default `dev`). The app publishes `APP_PORT` and is reachable at `PUBLIC_URL` (default `http://dev.house.local:3005`).
+
 ## Scripts
 
 | Command | Description |

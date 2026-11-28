@@ -1,0 +1,96 @@
+version: "3.9"
+
+# Docker Swarm stack for Tsundoku.
+#
+# Migrations are deliberately NOT a stack service: Swarm ignores depends_on, so
+# a gate service would not actually gate the app. `deploy.sh` runs migrations as
+# a one-shot service on the stack network before deploying/updating the app.
+#
+# The app and database are pinned to a hostname because both the Postgres volume
+# and the image architecture are node-local concerns. Override DB_NODE/APP_NODE.
+
+networks:
+  default:
+    driver: overlay
+    attachable: true
+
+volumes:
+  tsundoku-db:
+  tsundoku-images:
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-tsundoku}
+      POSTGRES_PASSWORD_FILE: /run/secrets/tsundoku_db_password
+      POSTGRES_DB: ${DB_NAME:-tsundoku}
+    secrets:
+      - tsundoku_db_password
+    volumes:
+      - tsundoku-db:/var/lib/postgresql/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-tsundoku} -d ${DB_NAME:-tsundoku}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.hostname == ${DB_NODE:-dev}
+      restart_policy:
+        condition: any
+        delay: 5s
+
+  app:
+    image: ${APP_IMAGE:-git.lazarh.work/d3f/tsundoku:latest}
+    environment:
+      NODE_ENV: production
+      DB_USER: ${DB_USER:-tsundoku}
+      DB_NAME: ${DB_NAME:-tsundoku}
+      DB_HOST: db
+      DATABASE_PASSWORD_FILE: /run/secrets/tsundoku_db_password
+      AUTH_SECRET_FILE: /run/secrets/tsundoku_auth_secret
+      NEXT_PUBLIC_APP_URL: ${PUBLIC_URL:-http://dev.house.local:3005}
+      IMAGES_DIR: /app/data/images
+    secrets:
+      - tsundoku_db_password
+      - tsundoku_auth_secret
+    volumes:
+      - tsundoku-images:/app/data/images
+    networks:
+      - default
+    ports:
+      - target: 3000
+        published: ${APP_PORT:-3005}
+    deploy:
+      replicas: ${APP_REPLICAS:-1}
+      placement:
+        constraints:
+          - node.hostname == ${APP_NODE:-dev}
+      update_config:
+        order: start-first
+        parallelism: 1
+        monitor: 30s
+        failure_action: rollback
+      rollback_config:
+        order: stop-first
+      restart_policy:
+        condition: any
+        delay: 5s
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/sign-in"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+secrets:
+  tsundoku_db_password:
+    external: true
+  tsundoku_auth_secret:
+    external: true
