@@ -1,0 +1,383 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Authentication (better-auth)
+// ---------------------------------------------------------------------------
+
+model User {
+  id            String       @id
+  name          String
+  email         String
+  emailVerified Boolean      @default(false)
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  displayName   String?      @default("")
+  sessions      Session[]
+  accounts      Account[]
+  members       Member[]
+  invitations   Invitation[]
+
+  // Tsundoku domain
+  createdBooks  Book[]
+  archivedBooks ArchivedBook[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id                   String   @id
+  expiresAt            DateTime
+  token                String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  ipAddress            String?
+  userAgent            String?
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeOrganizationId String?
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+// ---------------------------------------------------------------------------
+// Family (better-auth organization)
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id          String       @id
+  name        String
+  slug        String
+  logo        String?
+  createdAt   DateTime
+  metadata    String?
+  members     Member[]
+  invitations Invitation[]
+
+  // Tsundoku domain
+  books         Book[]
+  archivedBooks ArchivedBook[]
+  collections   Collection[]
+  series        Series[]
+  wishlists     WishlistList[]
+  authors       Author[]
+
+  @@unique([slug])
+  @@map("organization")
+}
+
+model Member {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("member")
+  createdAt      DateTime
+
+  @@index([organizationId])
+  @@index([userId])
+  @@map("member")
+}
+
+model Invitation {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           String?
+  status         String       @default("pending")
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  inviterId      String
+  user           User         @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("invitation")
+}
+
+// ---------------------------------------------------------------------------
+// Tsundoku domain
+// ---------------------------------------------------------------------------
+
+enum MediaType {
+  BOOK
+  MAGAZINE
+  COMIC
+  OTHER
+}
+
+enum BookFormat {
+  PAPERBACK
+  HARDCOVER
+  LEATHER_BOUND
+  SPIRAL_BOUND
+  SPECIAL
+}
+
+enum BookCondition {
+  POOR
+  OK
+  GOOD
+  VERY_GOOD
+  NEAR_GREAT
+  GREAT
+  MINT
+}
+
+enum BookStatus {
+  CATALOGUE
+  WISHLIST
+  FOR_SALE
+}
+
+enum ArchiveReason {
+  SOLD
+  ARCHIVED
+  LOST
+  OTHER
+}
+
+model Book {
+  id                    String         @id @default(cuid())
+  familyId              String
+  family                Organization   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  title                 String
+  mediaType             MediaType      @default(BOOK)
+  edition               String?
+  isbn                  String?
+  issn                  String?
+  publicationYear       Int?
+  numPages              Int?
+  format                BookFormat?
+  publisher             String?
+  languageCode          String
+  languageOther         String?
+  acquisitionDate       DateTime?
+  acquisitionPriceMinor Int?
+  readStatus            Boolean?
+  signed                Boolean?
+  condition             BookCondition?
+  conditionNotes        String?
+  shelfLocation         String?
+  coverPath             String?
+  status                BookStatus
+  createdById           String
+  createdBy             User           @relation(fields: [createdById], references: [id])
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  images        BookImage[]
+  collections   BookCollection[]
+  seriesSlots   SeriesSlot[]
+  wishlistItems WishlistItem[]
+  authors       BookAuthor[]
+
+  @@index([familyId, status])
+  @@index([familyId, isbn])
+  @@index([familyId, issn])
+  @@index([familyId, title])
+  @@index([createdById])
+  @@map("book")
+}
+
+model BookImage {
+  id        String   @id @default(cuid())
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([bookId])
+  @@map("book_image")
+}
+
+model ArchivedBook {
+  id           String        @id @default(cuid())
+  familyId     String
+  family       Organization  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  reason       ArchiveReason
+  archivedById String
+  archivedBy   User          @relation(fields: [archivedById], references: [id])
+  archivedAt   DateTime      @default(now())
+
+  // Snapshot of the Book record at archive time
+  originalBookId        String
+  title                 String
+  mediaType             MediaType
+  edition               String?
+  isbn                  String?
+  issn                  String?
+  publicationYear       Int?
+  numPages              Int?
+  format                BookFormat?
+  publisher             String?
+  languageCode          String
+  languageOther         String?
+  acquisitionDate       DateTime?
+  acquisitionPriceMinor Int?
+  readStatus            Boolean?
+  signed                Boolean?
+  condition             BookCondition?
+  conditionNotes        String?
+  shelfLocation         String?
+  coverPath             String?
+  status                BookStatus
+  createdById           String
+  createdAt             DateTime
+
+  @@index([familyId, archivedAt])
+  @@index([archivedById])
+  @@map("archived_book")
+}
+
+model Collection {
+  id        String       @id @default(cuid())
+  familyId  String
+  family    Organization @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime     @default(now())
+
+  books BookCollection[]
+
+  @@index([familyId])
+  @@map("collection")
+}
+
+model BookCollection {
+  bookId       String
+  book         Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  collectionId String
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, collectionId])
+  @@index([collectionId])
+  @@map("book_collection")
+}
+
+model Series {
+  id         String       @id @default(cuid())
+  familyId   String
+  family     Organization @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name       String
+  totalBooks Int
+  createdAt  DateTime     @default(now())
+
+  slots SeriesSlot[]
+
+  @@index([familyId])
+  @@map("series")
+}
+
+model SeriesSlot {
+  id       String  @id @default(cuid())
+  seriesId String
+  series   Series  @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  position Int
+  bookId   String?
+  book     Book?   @relation(fields: [bookId], references: [id], onDelete: SetNull)
+
+  @@unique([seriesId, position])
+  @@index([bookId])
+  @@map("series_slot")
+}
+
+model WishlistList {
+  id        String       @id @default(cuid())
+  familyId  String
+  family    Organization @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime     @default(now())
+
+  items WishlistItem[]
+
+  @@index([familyId])
+  @@map("wishlist_list")
+}
+
+model WishlistItem {
+  listId String
+  list   WishlistList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  bookId String
+  book   Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([listId, bookId])
+  @@index([bookId])
+  @@map("wishlist_item")
+}
+
+model Author {
+  id       String       @id @default(cuid())
+  familyId String
+  family   Organization @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name     String
+
+  aliases AuthorAlias[]
+  books   BookAuthor[]
+
+  @@index([familyId, name])
+  @@map("author")
+}
+
+model AuthorAlias {
+  authorId String
+  author   Author @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  alias    String
+
+  @@id([authorId, alias])
+  @@map("author_alias")
+}
+
+model BookAuthor {
+  bookId   String
+  book     Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  authorId String
+  author   Author @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, authorId])
+  @@index([authorId])
+  @@map("book_author")
+}

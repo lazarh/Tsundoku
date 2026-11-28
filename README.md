@@ -1,0 +1,127 @@
+# Tsundoku
+
+A self-hosted web application for cataloguing books, magazines, and other printed media — with collections, series, wishlists ("To Acquire"), sell/exchange listings, author management, statistics, and CSV export.
+
+Built around a **family library**: one shared catalogue per family, with an invitation-based membership flow.
+
+See [spec.md](./spec.md) for the full functional specification and [GLOSSARY.md](./GLOSSARY.md) for the domain vocabulary. Architectural decisions live in [`docs/adr/`](./docs/adr/).
+
+## Tech Stack
+
+- **Next.js 16** (App Router, Turbopack) + **TypeScript**
+- **Tailwind CSS v4**
+- **PostgreSQL** via **Prisma**
+- **better-auth** (families = organizations, invitation flow)
+- **next-intl** — English & Bulgarian
+- **@zxing/library** — browser barcode scanning (planned, Milestone 5)
+- **dnd-kit** — series slot drag & drop (planned, Milestone 3)
+- **Vitest** + **Playwright** — testing
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 20+
+- Docker & Docker Compose (for PostgreSQL and the reference deployment)
+- pnpm (recommended) or npm
+
+### Local Development
+
+```bash
+# 1. Install dependencies (postinstall generates the Prisma client)
+pnpm install
+
+# 2. Configure environment
+cp .env.example .env
+# then set AUTH_SECRET, e.g. `openssl rand -base64 32`
+
+# 3. Start PostgreSQL
+docker compose up -d db
+
+# 4. Apply the database migrations
+pnpm db:migrate
+
+# 5. Run the dev server
+pnpm dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+### First Run
+
+1. **Create an account** at `/sign-up`.
+2. **Create your family** on the onboarding screen — you become its Owner.
+3. Invite members from **Settings → Family**.
+
+Invitations are emailed when SMTP is configured; otherwise the invitation link is printed to the server console, and invitees can accept pending invitations from the onboarding screen after signing up with the invited email address.
+
+> Camera-based barcode scanning (Milestone 5) requires a secure context — use HTTPS or `localhost`.
+
+### Environment Variables
+
+| Variable | Description |
+| :--- | :--- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `AUTH_SECRET` | Secret for better-auth sessions (32+ random bytes) |
+| `NEXT_PUBLIC_APP_URL` | Public base URL of the app |
+| `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
+
+### Production (Docker Compose)
+
+```bash
+docker compose up -d
+```
+
+Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the standalone Next.js server with persistent database and image volumes. Set `AUTH_SECRET` in `.env` first.
+
+## Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `pnpm dev` | Start the dev server |
+| `pnpm build` | Production build |
+| `pnpm start` | Start the production server |
+| `pnpm lint` | Lint the codebase |
+| `pnpm test` | Run unit tests (Vitest) |
+| `pnpm test:e2e` | Run end-to-end tests (Playwright) |
+| `pnpm db:generate` | Regenerate the Prisma client |
+| `pnpm db:migrate` | Create/apply migrations in development |
+| `pnpm db:deploy` | Apply existing migrations (production) |
+| `pnpm db:studio` | Open Prisma Studio |
+
+### Testing Notes
+
+- Unit tests cover ISBN normalization/validation and CSV escaping; more arrive with their modules.
+- E2E tests need a running database and Playwright browsers:
+  `pnpm exec playwright install chromium`, then `pnpm test:e2e`.
+
+## Project Structure
+
+```
+├── app/
+│   ├── [locale]/          # Localized routes (en / bg)
+│   │   ├── (auth)/        # Sign-in / sign-up
+│   │   ├── (app)/         # Protected shell: home, catalogue, settings, …
+│   │   └── onboarding/    # Create or join a family
+│   ├── api/auth/          # better-auth handler
+│   └── globals.css
+├── components/            # UI components (shell, auth, settings, …)
+├── i18n/                  # next-intl routing, navigation, request config
+├── lib/                   # Auth, Prisma, family context, ISBN, CSV
+├── messages/              # en.json / bg.json translations
+├── prisma/                # Schema + migrations
+├── tests/                 # unit/ and e2e/
+├── proxy.ts               # Next 16 proxy (locale routing)
+├── spec.md                # Functional specification
+└── GLOSSARY.md            # Domain vocabulary
+```
+
+## Milestone Status
+
+- **M1 — Foundation:** done (scaffold, schema, auth + families, shell, i18n, theming).
+- **M2 — Core Catalogue:** next.
+
+## License
+
+*To be decided.*

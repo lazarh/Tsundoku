@@ -1,0 +1,146 @@
+{
+  "app": {
+    "name": "Tsundoku",
+    "tagline": "Your family library"
+  },
+  "nav": {
+    "home": "Home",
+    "catalogue": "Catalogue",
+    "collections": "Collections",
+    "series": "Series",
+    "toAcquire": "To Acquire",
+    "toSell": "To Sell/Exchange",
+    "authors": "Authors",
+    "archive": "Archive",
+    "statistics": "Statistics",
+    "export": "Export",
+    "backupRestore": "Backup/Restore",
+    "settings": "Settings",
+    "profile": "Profile",
+    "signOut": "Sign out"
+  },
+  "common": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "loading": "Loading…",
+    "required": "This field is required",
+    "retry": "Try again",
+    "comingSoon": "Coming in a later milestone"
+  },
+  "auth": {
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "name": "Your name",
+    "displayName": "Display name",
+    "noAccount": "Don't have an account?",
+    "haveAccount": "Already have an account?",
+    "signInTitle": "Welcome back",
+    "signInSubtitle": "Sign in to your family library.",
+    "signUpTitle": "Create your account",
+    "signUpSubtitle": "Start cataloguing with your family.",
+    "invalidCredentials": "Invalid email or password.",
+    "genericError": "Something went wrong. Please try again."
+  },
+  "onboarding": {
+    "title": "Set up your family",
+    "createFamily": "Create a family",
+    "createFamilyDescription": "Create the shared library you and your family will use.",
+    "joinFamily": "Join a family",
+    "familyName": "Family name",
+    "create": "Create family",
+    "pendingInvitations": "Pending invitations",
+    "noInvitations": "You have no pending invitations.",
+    "accept": "Accept",
+    "reject": "Decline",
+    "invitedTo": "You were invited to join \"{family}\".",
+    "signedInAs": "Signed in as {email}"
+  },
+  "home": {
+    "title": "Home",
+    "totalItems": "Total items",
+    "catalogue": "In catalogue",
+    "wishlist": "Wishlist",
+    "forSale": "For sale",
+    "quickActions": "Quick actions",
+    "scanBarcode": "Scan barcode",
+    "manualAdd": "Manual add",
+    "export": "Export",
+    "statistics": "Statistics",
+    "recentAdditions": "Recent additions",
+    "noBooks": "No books yet. Add your first one once the catalogue module lands.",
+    "addedBy": "Added by {name}"
+  },
+  "modules": {
+    "catalogue": {
+      "title": "Catalogue",
+      "description": "Browse, search, filter, and sort every book in your family library."
+    },
+    "collections": {
+      "title": "Collections",
+      "description": "Curated groups of books — create collections and move books between them."
+    },
+    "series": {
+      "title": "Series",
+      "description": "Track multi-volume series, fill slots, and reorder them with drag and drop."
+    },
+    "toAcquire": {
+      "title": "To Acquire",
+      "description": "Wishlists of books you want to acquire, with promotion to the catalogue."
+    },
+    "toSell": {
+      "title": "To Sell/Exchange",
+      "description": "Physical copies offered for sale or exchange."
+    },
+    "authors": {
+      "title": "Authors",
+      "description": "Manage authors, aliases, and merge duplicate records."
+    },
+    "archive": {
+      "title": "Archive",
+      "description": "Records of copies sold, lost, or otherwise retired from the active library."
+    },
+    "statistics": {
+      "title": "Statistics",
+      "description": "Counts by publication year, author, language, and publisher."
+    },
+    "export": {
+      "title": "Export",
+      "description": "Download a CSV of the active catalogue."
+    },
+    "backupRestore": {
+      "title": "Backup/Restore",
+      "description": "Download a database backup or restore from a previous one."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "theme": "Theme",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "family": "Family",
+    "familyName": "Family name",
+    "members": "Members",
+    "invite": "Invite a member",
+    "inviteEmail": "Email address",
+    "sendInvite": "Send invitation",
+    "inviteSent": "Invitation created.",
+    "inviteFailed": "Could not create the invitation.",
+    "ownerOnly": "Only the family owner can invite members.",
+    "roleOwner": "Owner",
+    "roleMember": "Member"
+  },
+  "profile": {
+    "title": "Profile",
+    "displayName": "Display name",
+    "email": "Email",
+    "saved": "Profile saved",
+    "saveFailed": "Could not save your profile.",
+    "statsTitle": "Your statistics",
+    "booksAdded": "Books added"
+  }
+}

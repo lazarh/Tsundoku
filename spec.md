@@ -1,37 +1,66 @@
-# Tsundoku — Functional Specification 
+# Tsundoku — Functional Specification
 
-* **Document Version:** v1.2 (28/11/2026) + agreed clarifications
-* **Package / App ID:** `com.lazarh.tsundoku`
+* **Document Version:** v2.0 (28/11/2026) — platform pivot from Android to web; incorporates all agreed clarifications
 * **App Name:** Tsundoku
-* **Min SDK:** 26 (Android 8.0)
-* **UI Language:** English and Bulgarian *(Note: Phase 1 Settings restricted to English only; see Section 6)*
-* **Storage:** Local DB with backup/restore included
+* **Platform:** Web application (Next.js, self-hosted)
+* **UI Languages:** English and Bulgarian (both available from Phase 1)
+* **Data:** PostgreSQL, self-hosted, multi-user with family-based shared libraries
 
 ---
 
 ## 1. Goals
 
-An application for cataloguing books, magazines, and other printed media, supporting collections, series, wishlists ("To Acquire"), sell/exchange listings, author management, statistics, and XLSX export. 
+An application for cataloguing books, magazines, and other printed media, supporting collections, series, wishlists ("To Acquire"), sell/exchange listings, author management, statistics, and CSV export.
 
-* **Offline First:** Manual entry, browsing, statistics, and exports always work offline.
-* **Connectivity Required:** Barcode scanning lookups and online metadata searches require an active internet connection.
+* **Family Library:** All data lives in a shared **Family** library. Multiple users belong to one family; the family owner invites new members by email.
+* **Camera Scanning:** Barcode scanning runs in the browser via the device camera (requires HTTPS; localhost is exempt).
+* **Always Online:** The app is a server-rendered web application. Manual entry, browsing, statistics, and exports require the server to be reachable but never depend on third-party services; barcode lookups and online metadata searches additionally require internet access to the metadata providers.
 
 ---
 
 ## 2. Tech Stack
 
-> **Status:** *To do*
+| Concern | Choice |
+| :--- | :--- |
+| Framework | Next.js (App Router) + TypeScript |
+| Styling | Tailwind CSS |
+| Database | PostgreSQL via Prisma ORM |
+| Auth & Families | better-auth (organizations plugin; **Family** = organization) |
+| i18n | next-intl (English default, Bulgarian) |
+| Barcode Scanning | `@zxing/library` + `getUserMedia()` webcam feed |
+| Drag & Drop | dnd-kit (series slot reordering) |
+| Forms & Validation | react-hook-form + zod |
+| HTML Parsing | cheerio (Cobiss lookup) |
+| CSV Export | Hand-rolled writer (no third-party library) |
+| Tests | Vitest (unit) + Playwright (e2e) + Prisma integration |
+| Deployment | Docker Compose (app + PostgreSQL + data volume) |
 
 ---
 
-## 3. Permissions
+## 3. Permissions & Environment
 
-* **Camera (Runtime):** Required for barcode scanning and capturing cover/gallery photos.
-* **Storage:** None required (export and backup/restore are handled via Android's Storage Access Framework (SAF)).
+* **Camera (Browser):** Camera access via `getUserMedia()` for barcode scanning. Requires a secure context (HTTPS or localhost). The user grants/revokes permission through the browser; a denied permission disables scanning with an explanatory message.
+* **Server Storage:** The server needs a writable directory for cover and gallery images (configurable via environment variable, default `./data/images`).
+* **No client-side storage, no Android permissions, no SAF.** All persistence is server-side.
 
 ---
 
-## 4. Data Model
+## 4. Accounts & Families
+
+* **Registration/Login:** Email + password via better-auth. (OAuth deferred.)
+* **Family:** A better-auth *organization*. The first registered user creates a family (optionally naming it) and becomes its **Owner**. A user belongs to exactly one family in Phase 1.
+* **Invitations:** The Owner invites another user by email. The invitation is `PENDING` until the recipient registers (or logs in) and accepts; expired or revoked invitations cannot be accepted. On acceptance the user becomes a **Member** of the family.
+* **Roles:**
+  * **Owner:** Invite/remove members, backup/restore, all regular actions.
+  * **Member:** All regular actions; cannot invite/remove members or run restore.
+* **Scope:** All library data (books, collections, series, wishlists, listings, authors, archive) is family-scoped and shared equally among members. Nothing is user-private except the profile display name.
+* **Profile:** Editable display name plus basic personal statistics (e.g., items added by that user).
+
+---
+
+## 5. Data Model
+
+All library entities carry a `familyId` foreign key. Audit fields: `createdAt` (required); records store `createdById` for personal statistics. `updatedAt` where meaningful.
 
 ### Entities
 
@@ -40,236 +69,246 @@ An application for cataloguing books, magazines, and other printed media, suppor
 | Field | Type / Enum | Constraints / Notes |
 | :--- | :--- | :--- |
 | `id` | Primary Key | Required |
+| `familyId` | FK → Family | Required |
 | `title` | String | **Required** |
+| `mediaType` | Enum | Required, default `BOOK` (`BOOK`, `MAGAZINE`, `COMIC`, `OTHER`) |
 | `edition` | String | Optional |
 | `isbn` | String | Optional |
 | `issn` | String | Optional |
 | `publicationYear` | Int | Optional |
 | `numPages` | Int | Optional |
-| `format` | Enum | Optional (`Paperback`, `Hardcover`, `Leather Bound`, `Spiral-bound`, `Special`) |
+| `format` | Enum | Optional (`Paperback`, `Hardcover`, `Leather Bound`, `Spiral-bound`, `Special`); meaningful only for `mediaType = BOOK` |
 | `publisher` | String | Optional |
-| `language` | String | **Required** |
-| `acquisitionDate` | Date / Long | Optional |
-| `acquisitionPrice` | Decimal / Float | Optional |
-| `readStatus` | Boolean | Optional |
-| `signed` | Boolean | Optional |
+| `languageCode` | String | **Required** — ISO 639-1 code from a fixed list |
+| `languageOther` | String | Optional — free text used when `languageCode = "other"` |
+| `acquisitionDate` | Date | Optional |
+| `acquisitionPriceMinor` | Int | Optional — minor units (stotinki); single implicit currency (BGN) |
+| `readStatus` | Boolean? | Optional (`null` = not set) |
+| `signed` | Boolean? | Optional |
 | `condition` | Enum | Optional (`Poor`, `OK`, `Good`, `Very Good`, `Near Great`, `Great`, `Mint`) |
 | `conditionNotes` | String | Optional |
 | `shelfLocation` | String | Optional (e.g., `"Living room, shelf 3"`) |
-| `coverPath` | String | Optional, relative file path |
+| `coverPath` | String | Optional, relative path |
 | `status` | Enum | Required (`CATALOGUE`, `WISHLIST`, `FOR_SALE`) |
+| `createdById` | FK → User | Required |
 | `createdAt` | Timestamp | Required |
 
 #### `BookImage` (Gallery)
-* `id` (PK)
-* `bookId` (FK)
-* `path` (String, relative path)
-* `createdAt` (Timestamp)
-* *Note:* Supports multiple images per book. The primary cover is stored separately in `Book.coverPath`; gallery images are for additional photos.
+* `id` (PK), `bookId` (FK), `path` (String, relative path), `createdAt` (Timestamp)
+* Multiple images per book. The primary cover is stored separately in `Book.coverPath`; gallery images are additional photos.
+
+#### `ArchivedBook`
+* `id` (PK), `familyId` (FK), `reason` (Enum: `SOLD`, `ARCHIVED`, `LOST`, `OTHER`), `archivedAt`, `archivedById`
+* Plus a **snapshot of every `Book` field** copied at archive time (title, mediaType, ISBN, condition, coverPath, …).
+* *Archiving a book copies the record into this table and removes the original. Archive is the only way a book leaves the library — nothing is hard-deleted from book data.*
 
 #### `Collection`
-* `id` (PK)
-* `name` (String)
-* `createdAt` (Timestamp)
+* `id` (PK), `familyId` (FK), `name` (String), `createdAt`
 
 #### `BookCollection` (Join Table)
-* `bookId` (FK) — *Composite PK*
-* `collectionId` (FK) — *Composite PK*
+* `bookId` (FK) — *Composite PK*, `collectionId` (FK) — *Composite PK*
 
 #### `Series`
-* `id` (PK)
-* `name` (String)
-* `totalBooks` (Int, manually defined)
-* `createdAt` (Timestamp)
+* `id` (PK), `familyId` (FK), `name`, `totalBooks` (Int, manually defined), `createdAt`
 
 #### `SeriesSlot`
-* `id` (PK)
-* `seriesId` (FK)
-* `position` (Int, `1..N` contiguous)
-* `bookId` (FK, nullable)
-* *Note:* Owned count equals slots with a non-null `bookId`. Missing slots act as placeholders (`bookId` is `null`).
+* `id` (PK), `seriesId` (FK), `position` (Int, `1..N` contiguous), `bookId` (FK, nullable)
+* Owned count equals slots with a non-null `bookId`. Null slots are placeholders.
 
 #### `WishlistList`
-* `id` (PK)
-* `name` (String)
-* `createdAt` (Timestamp)
+* `id` (PK), `familyId` (FK), `name`, `createdAt`
 
 #### `WishlistItem` (Join Table)
-* `listId` (FK) — *Composite PK*
-* `bookId` (FK) — *Composite PK*
+* `listId` (FK) — *Composite PK*, `bookId` (FK) — *Composite PK*
 
 #### `Author`
-* `id` (PK)
-* `name` (String)
+* `id` (PK), `familyId` (FK), `name` (String)
 
 #### `AuthorAlias`
-* `authorId` (FK) — *Composite PK*
-* `alias` (String) — *Composite PK*
+* `authorId` (FK) — *Composite PK*, `alias` (String) — *Composite PK*
 
 #### `BookAuthor` (Join Table)
-* `bookId` (FK) — *Composite PK*
-* `authorId` (FK) — *Composite PK*
+* `bookId` (FK) — *Composite PK*, `authorId` (FK) — *Composite PK*
 
 ### Relationships
 * **Book ↔ Collection:** Many-to-many
-* **Book ↔ Series:** Many-to-many (via `SeriesSlot`; a book may occupy one slot per series)
+* **Book ↔ Series:** Many-to-many via `SeriesSlot`; a book may occupy at most one slot per series, but may appear in multiple series
 * **Book ↔ Author:** Many-to-many
-* **Slot Integrity:** `SeriesSlot` positions must remain contiguous (`1..N`) upon adding, removing, or reordering items.
+* **Slot Integrity:** `SeriesSlot` positions remain contiguous (`1..N`): removing a book reverts its slot to a placeholder and renumbers; adding a book fills a slot; reordering swaps positions; changing `totalBooks` up appends empty slots, down truncates and refuses if it would drop occupied slots.
 
 ---
 
-## 5. Navigation
+## 6. Navigation
 
-* **Bottom Navigation Bar:**
-  * `Home` | `Collections` | `Series` | `To Acquire` | `To Sell/Exchange` | `Authors` | `Settings`
-* **Overflow / Menu:**
-  * `Statistics` | `Export` | `Backup/Restore` | `Profile`
+Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top app bar.
+
+* **Primary:** `Home` | `Catalogue` | `Collections` | `Series` | `To Acquire` | `To Sell/Exchange` | `Authors` | `Archive`
+* **Secondary:** `Statistics` | `Export` | `Backup/Restore`
+* **User menu (avatar):** `Profile` | `Settings` | `Sign out`
 
 ---
 
-## 6. Screens & Features
+## 7. Screens & Features
 
 ### Home / Dashboard
-* Display total items and item counts broken down by status.
+* Family-wide totals and counts broken down by `status`.
 * **Quick Actions:** Scan Barcode, Manual Add, Export, Statistics.
-* **Recent Additions:** List of the last 10 added items.
+* **Recent Additions:** Last 10 items added by the family.
 * Shortcuts to primary modules.
 
 ### Add Book
-* **Scan Barcode (CameraX + ML Kit):**
-  * **Modes:** Single scan and continuous/batch scan (scan multiple books in sequence, queue results, and review before saving).
+* **Scan Barcode (browser camera + ZXing):**
+  * **Modes:** Single scan and continuous/batch scan (scan multiple books in sequence, queue results, review before saving).
   * **Validation:** Validate EAN/ISBN checksums; normalize ISBN-10 → ISBN-13; reject non-book barcodes.
-  * **Duplicate Detection:** Check by ISBN/ISSN or Title + Author. If already in catalogue, prompt *"already in catalogue"* with options to view/edit the existing record or add anyway.
-  * **Results Handling:** Execute search chain. If multiple results return, display a selection list (`title`, `author`, `publisher`, `year`).
-    * *Accept:* Open prefilled, editable `Book` form; auto-fetch cover from Open Library/Google Books if available (user may override with a camera photo).
+  * **Duplicate Detection:** Check by ISBN/ISSN or Title + Author within the family. If already catalogued, prompt *"already in catalogue"* with options to view/edit the existing record or add anyway.
+  * **Results Handling:** Execute the provider search chain. Multiple results → selection list (`title`, `author`, `publisher`, `year`).
+    * *Accept:* Open prefilled, editable `Book` form; auto-fetch cover from Open Library/Google Books if available (user may override with an uploaded photo).
     * *Reject / No Result:* Fall back to manual entry.
-* **Manual Search (by Title / ISBN / ISSN):**
-  * Uses the same ISBN validation/normalization and duplicate detection rules.
-* **Manual Create Book Form:**
-  * Includes all `Book` fields, `shelfLocation`, cover photo (from camera, gallery, or auto-fetched), multiple gallery images, and assignment to collections/series.
+* **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules.
+* **Manual Create Book Form:** All `Book` fields, `shelfLocation`, cover upload (file picker or auto-fetched), multiple gallery images, and assignment to collections/series. Required: `title`, at least one author, `languageCode`.
 
 ### Catalogue (Browse / Search / Filter / Sort)
-* **Global Search:** Search across `title`, `author`, `publisher`, `ISBN/ISSN`, and `shelfLocation`.
-* **Filters:** Author, publication year, publisher, collection, condition, read status, language, format, and status (`CATALOGUE`, `WISHLIST`, `FOR_SALE`).
-* **Sort Options:** Title, author, publication year, date added, condition, and read status.
-* **List Item UI:** Displays cover thumbnail, title, author, year, and collection badges.
+* **Global Search:** `title`, `author` (primary name or alias), `publisher`, ISBN/ISSN, `shelfLocation`.
+* **Filters:** Author, publication year, publisher, collection, condition, read status, language, format, media type, and status (`CATALOGUE`, `WISHLIST`, `FOR_SALE`).
+* **Sort Options:** Title, author, publication year, date added, condition, read status.
+* **List Item UI:** Cover thumbnail, title, author, year, collection badges.
 
 ### Collections
-* **Overview:** Create collection (by name); display as grid tiles showing name and book count.
-* **Detail View:** List items in collection; move items to another collection; delete book (with confirmation); add an existing catalogue book or create a new one.
+* **Overview:** Create collection (by name); grid tiles showing name and book count.
+* **Detail View:** List items in collection; move items to another collection; archive book (with confirmation); add an existing catalogue book or create a new one.
 
 ### Series
-* **Overview:** Create, delete, or rename series; list displays name, total count, and owned count.
-* **Detail View:** Ordered list of slots (owned books + empty placeholders). Supports adding a book to a slot, removing a book (reverting the slot to a placeholder), reordering slots, and updating `totalBooks` (auto-adjusting slots).
+* **Overview:** Create, delete, or rename series; list shows name, total count, and owned count.
+* **Detail View:** Ordered list of slots (owned books + empty placeholders). Supports adding a book to a slot, removing a book (slot reverts to placeholder), drag-and-drop reordering of slots, and updating `totalBooks` (auto-adjusting slots).
 
 ### To Acquire (Wishlist)
 * **Overview:** Create, delete, or rename wishlists.
-* **Detail View:** List of books; add book (full record), delete book (with confirmation), rename list.
-* **Promotion:** Promote a wishlist book directly to `CATALOGUE` status and assign it to collections/series.
+* **Detail View:** List of books; add book (full record); archive book (with confirmation); rename list.
+* **Promotion:** Promote a wishlist book directly to `CATALOGUE`: flips `status`, removes it from its wishlist(s), and offers collection/series assignment.
+* **Membership rules:** A `WISHLIST` book may belong to 0..n wishlists; wishlists only contain `WISHLIST` books. A wishlist book in no list is "unlisted" (visible under To Acquire).
 
 ### To Sell / Exchange
 * Flat list of physical copies with status `FOR_SALE`.
-* Add book (full record) + attach camera photos (stored as local files).
-* Delete listing (with confirmation).
+* **Copy model:** Each sellable physical copy is its own `Book` record. Listing a copy you also own catalogues a second record (the duplicate-detection "add anyway" path enables this).
+* Add book (full record) + attach camera/uploaded photos (stored as local files).
+* **Disposal:** When a copy is sold/archived/lost/etc., archive it: the record is copied to `ArchivedBook` with a reason (`SOLD`, `ARCHIVED`, `LOST`, `OTHER`) and removed from the active tables (with confirmation).
+
+### Archive
+* List of all archived copies with their snapshot data, reason, and archive date.
+* View-only in Phase 1 (no restore-from-archive, no deletion).
 
 ### Authors
-* **Overview:** List all authors (searchable by both primary name and aliases).
-* **Detail View:** View all owned books associated with the author.
-* **Edit:** Update author name and add aliases/pseudonyms.
-* **Merge:** Merge two authors together (relink all associated books to the primary author and remove the duplicate record).
+* **Overview:** List all authors (searchable by primary name and aliases).
+* **Detail View:** All family books associated with the author.
+* **Edit:** Update author name; add aliases/pseudonyms.
+* **Merge:** Merge two authors — relink all associated books to the primary author, merge alias lists, remove the duplicate record.
 
 ### Statistics
-* Display counts for total items, broken down by publication year, author, language, and publisher.
-* Supports filtering; works completely offline.
+* Counts for total items, broken down by publication year, author, language, and publisher.
+* Filters match the catalogue filter set (status, author, publisher, language, format, condition, publication-year range).
+* Works without any third-party services.
 
 ### Export
-* Generate a single-sheet `.xlsx` file (text only).
+* Generate a single CSV file (text only), hand-rolled with correct quoting/escaping.
 * **Columns:** All `Book` fields + comma-joined collection names + comma-joined series names.
-* Saved to user-selected location via SAF; works completely offline.
+* One row per active `Book`; archived books excluded; images excluded.
+* Downloaded via the browser; no third-party library.
 
 ### Settings
-* **Language:** English only *(Phase 1)*.
-* **Theme:** System / Light / Dark toggle (persisted).
+* **Language:** English / Български (persisted per user).
+* **Theme:** System / Light / Dark toggle (persisted per user).
 
 ### User Profile
-* Minimal profile featuring an editable display name and basic user statistics.
+* Editable display name and basic personal statistics (e.g., items added by the user).
 
 ---
 
-## 7. Search & Barcode Logic
+## 8. Search & Barcode Logic
 
 ### Barcode Scan Flow
-1. **Scan:** Capture barcode via ML Kit (supports `EAN-13`, `EAN-8`, `UPC-A`, `UPC-E`, `Code-128`, `Code-39`).
-2. **Validate & Normalize:** Verify ISBN checksum; convert ISBN-10 → ISBN-13. Reject invalid barcodes.
-3. **Duplicate Check:** Check local DB by ISBN/ISSN or Title + Author. If found, prompt user to view/edit existing entry or proceed anyway.
+1. **Scan:** Capture barcode from the webcam feed via ZXing (`EAN-13`, `EAN-8`, `UPC-A`, `UPC-E`, `Code-128`, `Code-39`).
+2. **Validate & Normalize:** Any payload from any supported symbology that passes the ISBN checksum is accepted (covers ISBNs printed as Code-128/39); ISBN-10 is converted to ISBN-13. Everything else is rejected with "Not a book barcode".
+3. **Duplicate Check:** Check the family library by ISBN/ISSN or normalized Title + Author. If found, prompt to view/edit the existing record or proceed anyway.
 4. **Provider Lookup Chain:**
    * **If prefix is `978954` or `978619` (Bulgarian ISBNs):**
-     1. Cobiss (HTML parsing via Jsoup)
+     1. Cobiss (HTML parsing via cheerio)
      2. Open Library *(fallback)*
      3. Google Books *(fallback)*
-   * **Else (All other prefixes):**
-     1. WorldCat Search API *(if WSKey is configured)*
-     2. Open Library
-     3. Google Books
+   * **Else (all other prefixes):**
+     1. Open Library
+     2. Google Books
+   * WorldCat Search API remains a dormant config point (no WSKey configured in Phase 1).
 5. **Selection & Creation:**
-   * Multiple results → Show selection list (`title`, `author`, `publisher`, `year`).
-   * Accept → Open prefilled `Book` form + auto-fetch cover (Open Library/Google Books).
-   * Reject / No results → Fall back to manual entry.
+   * Multiple results → selection list (`title`, `author`, `publisher`, `year`).
+   * Accept → prefilled `Book` form + auto-fetched cover (Open Library/Google Books).
+   * Reject / No results → manual entry.
 
 ### Manual Search Flow
 * Search by Title, ISBN, or ISSN using the same provider chain (Title searches primarily query Open Library and Google Books).
 
-### Offline Handling
-* Detect network state via `ConnectivityManager`.
-* When offline: Disable barcode lookup and online search actions, and display an offline status banner.
-* Keep manual entry, browsing, statistics, and export fully functional.
+### Duplicate Matching Rules
+* ISBN/ISSN: exact match after ISBN-10 → ISBN-13 normalization.
+* Title + Author: title normalized (case-insensitive, whitespace collapsed, punctuation stripped) AND author matching primary name or any alias.
+* No fuzzy matching in Phase 1. Scoped to the current family.
 
 ---
 
-## 8. Image Handling
+## 9. Image Handling
 
-* **Cover Photos:** Stored in app-private storage; the database stores only the relative path (`coverPath`).
-* **Gallery Images:** Stored in app-private storage and referenced via the `BookImage` table (multiple allowed per book).
-* **Processing & Export:** Images are saved without compression and are excluded from XLSX exports.
-
-
-## 9. Condition Help Text
-
-* Use the exact help text defined in the specification for the `Condition` dropdown menu.
+* **Cover Photos:** Stored in the server's configurable images directory (`IMAGES_DIR`, default `./data/images`); the database stores only the relative path (`coverPath`).
+* **Gallery Images:** Same storage, referenced via `BookImage` (multiple per book).
+* **Processing & Export:** Images are saved without compression and are excluded from CSV exports.
+* **Archive:** `ArchivedBook` retains the snapshot paths; files are kept on disk (no orphan cleanup in Phase 1).
 
 ---
 
-## 10. Backup & Restore
+## 10. Condition Help Text
 
-* **Backup:** Export the local database file to a user-chosen destination via SAF.
-* **Restore:** Import a user-selected database file via SAF. Requires a confirmation dialog and triggers an app restart upon completion.
+The `Condition` dropdown shows the following descriptions verbatim:
+
+* **Poor** — Heavy wear: missing pages, torn or loose cover/spine, writing, or stains. Completeness not guaranteed.
+* **OK** — Significant wear; complete and intact, but with creases, scuffs, notes, markings, or repairs.
+* **Good** — Average used copy; complete with no missing pages; moderate wear; may have markings or minor damage.
+* **Very Good** — Lightly used; minor wear; no highlighting or notes; spine intact.
+* **Near Great** — Almost like new; only very minor shelf wear; no defects.
+* **Great** — Like new; no visible wear or defects; read once or unread, without being crisp.
+* **Mint** — Immaculate, as new; never read; no imperfections whatsoever.
 
 ---
 
-## 11. Error Handling & UX Rules
+## 11. Backup & Restore
 
-* **Confirmations:** Display confirmation dialogs for all delete actions.
+* **Backup:** Server generates a `pg_dump` SQL file of the database and downloads it to the user. Owner role only.
+* **Restore:** Owner uploads a dump file. The server validates it (must be a PostgreSQL dump containing the Tsundoku schema), restores it in a transaction, and restarts the application. Requires a confirmation dialog; refuses with a clear message on invalid files.
+
+---
+
+## 12. Error Handling & UX Rules
+
+* **Confirmations:** Display confirmation dialogs for all destructive actions (delete collection/series/wishlist/listing, archive, author merge, restore).
 * **Constraints:** No bulk operations and no undo functionality.
-* **Form Validation:** Enforce required fields (`Title`, `Author(s)`, and `Language`) before saving.
+* **Form Validation:** Enforce required fields (`Title`, at least one `Author`, `Language`) before saving.
 * **Search Fallbacks:** Exhaust the provider fallback chain on search failures; if all providers fail, gracefully fall back to manual entry.
+* **Invitations:** Expired or revoked invitations show a clear "invitation no longer valid" state; invitations are single-use.
+* **Camera:** Denied or unavailable camera shows an explanatory message and offers manual entry.
 
 ---
 
-## 12. Testing
+## 13. Testing
 
-* **Unit Tests:** Repositories, series slot positioning/reordering logic, and author merge logic.
-* **Instrumented Tests:** Room database migrations and DAO queries.
-* **Manual Test Matrix:** Barcode scan flows (single & batch), online search fallbacks, offline mode behavior, and XLSX export formatting.
+* **Unit Tests (Vitest):** Repositories, series slot positioning/reordering logic, author merge logic, ISBN validation/normalization, CSV quoting/escaping.
+* **Integration Tests:** Prisma migrations and DAO queries against a test database.
+* **E2E (Playwright):** Registration, family invitation flow, catalogue CRUD, promotion flow, archive flow.
+* **Manual Test Matrix:** Barcode scan flows (single & batch), online search fallbacks, and CSV export formatting.
 
 ---
 
-## 13. Milestones *(Proposed — To Confirm)*
+## 14. Milestones
 
-1. **Foundation:** Project scaffold, Room database schema, and core navigation shell.
-2. **Core Catalogue:** Manual book CRUD, author management, collections, and catalogue search/filter/sort.
+1. **Foundation:** Next.js scaffold, Docker Compose, PostgreSQL + Prisma schema and migrations, better-auth with families and invitation flow, app shell with sidebar navigation, i18n setup (English + Bulgarian), theme toggle.
+2. **Core Catalogue:** Manual book CRUD, author management (incl. merge), collections, catalogue browse/search/filter/sort.
 3. **Series:** Series management with contiguous slot logic and drag/drop reordering.
-4. **Lists & Marketplace:** Wishlist ("To Acquire") with promotion flow + "To Sell/Exchange" listings.
-5. **Scanning & Metadata:** Single/batch barcode scanning, provider search integration, duplicate detection, and cover auto-fetch.
-6. **Analytics & Data:** Statistics screen and offline XLSX export via SAF.
-7. **Release Prep:** Database backup/restore, dark mode theming, UI polish, and automated/manual testing.
-
+4. **Lists & Marketplace:** Wishlists with promotion flow + "To Sell/Exchange" listings + archive flow.
+5. **Scanning & Metadata:** Single/batch barcode scanning, provider search integration, duplicate detection, cover auto-fetch.
+6. **Analytics & Data:** Statistics screen, CSV export, and backup/restore.
+7. **Release Prep:** UI polish, automated and manual testing, documentation.
