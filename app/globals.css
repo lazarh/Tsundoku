@@ -2,28 +2,91 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Project palette */
+@theme {
+  --color-azure-mist-50: #ecf8f8;
+  --color-azure-mist-100: #daf1f1;
+  --color-azure-mist-200: #b5e3e3;
+  --color-azure-mist-300: #8fd6d6;
+  --color-azure-mist-400: #6ac8c8;
+  --color-azure-mist-500: #45baba;
+  --color-azure-mist-600: #379595;
+  --color-azure-mist-700: #297070;
+  --color-azure-mist-800: #1c4a4a;
+  --color-azure-mist-900: #0e2525;
+  --color-azure-mist-950: #0a1a1a;
+
+  --color-parchment-50: #f6f0ef;
+  --color-parchment-100: #ede2de;
+  --color-parchment-200: #dac4be;
+  --color-parchment-300: #c8a79d;
+  --color-parchment-400: #b68a7c;
+  --color-parchment-500: #a36c5c;
+  --color-parchment-600: #835749;
+  --color-parchment-700: #624137;
+  --color-parchment-800: #412b25;
+  --color-parchment-900: #211612;
+  --color-parchment-950: #170f0d;
+
+  --color-almond-cream-50: #f7f2ed;
+  --color-almond-cream-100: #efe6dc;
+  --color-almond-cream-200: #dfccb9;
+  --color-almond-cream-300: #d0b395;
+  --color-almond-cream-400: #c09972;
+  --color-almond-cream-500: #b0804f;
+  --color-almond-cream-600: #8d663f;
+  --color-almond-cream-700: #6a4d2f;
+  --color-almond-cream-800: #463320;
+  --color-almond-cream-900: #231a10;
+  --color-almond-cream-950: #19120b;
+
+  --color-almond-silk-50: #f9efeb;
+  --color-almond-silk-100: #f3e0d8;
+  --color-almond-silk-200: #e7c0b1;
+  --color-almond-silk-300: #dba18a;
+  --color-almond-silk-400: #cf8263;
+  --color-almond-silk-500: #c3623c;
+  --color-almond-silk-600: #9c4f30;
+  --color-almond-silk-700: #753b24;
+  --color-almond-silk-800: #4e2718;
+  --color-almond-silk-900: #27140c;
+  --color-almond-silk-950: #1b0e08;
+
+  --color-camel-50: #f6f2ef;
+  --color-camel-100: #ece5df;
+  --color-camel-200: #d9cbbf;
+  --color-camel-300: #c6b19f;
+  --color-camel-400: #b4977e;
+  --color-camel-500: #a17d5e;
+  --color-camel-600: #81644b;
+  --color-camel-700: #604b39;
+  --color-camel-800: #403226;
+  --color-camel-900: #201913;
+  --color-camel-950: #16120d;
+}
+
 :root {
-  --background: #faf9f7;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --muted: #f1efec;
-  --muted-foreground: #6b6560;
-  --border: #e5e1dc;
-  --primary: #b45309;
-  --primary-foreground: #fffbeb;
+  --background: var(--color-almond-cream-50);
+  --foreground: var(--color-parchment-900);
+  --card: var(--color-parchment-50);
+  --card-foreground: var(--color-parchment-900);
+  --muted: var(--color-almond-cream-100);
+  --muted-foreground: var(--color-parchment-700);
+  --border: var(--color-parchment-200);
+  --primary: var(--color-almond-silk-600);
+  --primary-foreground: var(--color-almond-cream-50);
 }
 
 .dark {
-  --background: #0f0d0b;
-  --foreground: #f5f2ef;
-  --card: #1a1714;
-  --card-foreground: #f5f2ef;
-  --muted: #241f1b;
-  --muted-foreground: #a8a29e;
-  --border: #2e2823;
-  --primary: #f59e0b;
-  --primary-foreground: #1c1917;
+  --background: var(--color-parchment-950);
+  --foreground: var(--color-almond-cream-100);
+  --card: var(--color-parchment-900);
+  --card-foreground: var(--color-almond-cream-100);
+  --muted: var(--color-parchment-800);
+  --muted-foreground: var(--color-camel-300);
+  --border: var(--color-parchment-800);
+  --primary: var(--color-azure-mist-400);
+  --primary-foreground: var(--color-parchment-950);
 }
 
 @theme inline {

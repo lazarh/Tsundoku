@@ -2,12 +2,15 @@ version: "3.9"
 
 # Docker Swarm stack for Tsundoku.
 #
-# Migrations are deliberately NOT a stack service: Swarm ignores depends_on, so
-# a gate service would not actually gate the app. `deploy.sh` runs migrations as
-# a one-shot service on the stack network before deploying/updating the app.
+# Portainer: create/update a Stack pointing at this file (Git repository, path
+# `stack.yml`) and set the environment variables below. Migrations run from the
+# app container's entrypoint (`prisma migrate deploy`) before Next starts, so a
+# Stack redeploy in Portainer is self-contained.
 #
-# The app and database are pinned to a hostname because both the Postgres volume
-# and the image architecture are node-local concerns. Override DB_NODE/APP_NODE.
+# The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must
+# exist (deploy.sh creates them once). The app and database are pinned by
+# hostname because the Postgres volume and image architecture are node-local;
+# override DB_NODE/APP_NODE when deploying elsewhere.
 
 networks:
   default:
@@ -55,8 +58,10 @@ services:
       DB_HOST: db
       DATABASE_PASSWORD_FILE: /run/secrets/tsundoku_db_password
       AUTH_SECRET_FILE: /run/secrets/tsundoku_auth_secret
-      NEXT_PUBLIC_APP_URL: ${PUBLIC_URL:-http://dev.house.local:3005}
+      NEXT_PUBLIC_APP_URL: ${PUBLIC_URL:-https://tsundoku.lazarh.work}
       IMAGES_DIR: /app/data/images
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
+      RUN_MIGRATIONS: "true"
     secrets:
       - tsundoku_db_password
       - tsundoku_auth_secret
@@ -75,7 +80,7 @@ services:
       update_config:
         order: start-first
         parallelism: 1
-        monitor: 30s
+        monitor: 45s
         failure_action: rollback
       rollback_config:
         order: stop-first

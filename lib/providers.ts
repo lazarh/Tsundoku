@@ -1,7 +1,6 @@
-import * as cheerio from "cheerio";
 import { LANGUAGE_CODES } from "@/lib/languages";
 
-export type MetadataSource = "cobiss" | "openlibrary" | "googlebooks";
+export type MetadataSource = "openlibrary" | "googlebooks";
 
 export type MetadataResult = {
   source: MetadataSource;
@@ -20,9 +19,14 @@ const FETCH_OPTIONS: RequestInit = {
   signal: AbortSignal.timeout(8000),
   headers: {
     "User-Agent": "Tsundoku/0.1 (family library catalogue)",
-    Accept: "application/json,text/html;q=0.9,*/*;q=0.8",
+    Accept: "application/json",
   },
 };
+
+function googleKeyParam(): string {
+  const key = process.env.GOOGLE_BOOKS_API_KEY?.trim();
+  return key ? `&key=${encodeURIComponent(key)}` : "";
+}
 
 function parseYear(value: unknown): number | undefined {
   if (typeof value !== "string" && typeof value !== "number") return undefined;
@@ -42,6 +46,55 @@ function clean(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const text = value.trim();
   return text || undefined;
+}
+
+type GoogleVolume = {
+  volumeInfo?: {
+    title?: string;
+    subtitle?: string;
+    authors?: string[];
+    publisher?: string;
+    publishedDate?: string;
+    pageCount?: number;
+    language?: string;
+    imageLinks?: { thumbnail?: string; smallThumbnail?: string };
+    industryIdentifiers?: { type?: string; identifier?: string }[];
+  };
+};
+
+async function googleBooks(query: string): Promise<MetadataResult[]> {
+  try {
+    const response = await fetch(
+      `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=8${googleKeyParam()}`,
+      FETCH_OPTIONS,
+    );
+    if (!response.ok) return [];
+    const payload = (await response.json()) as { items?: GoogleVolume[] };
+
+    return (payload.items ?? [])
+      .map((item) => item.volumeInfo)
+      .filter((info): info is NonNullable<typeof info> => Boolean(info?.title))
+      .map((info) => ({
+        source: "googlebooks" as const,
+        title: clean(
+          info.subtitle ? `${info.title}: ${info.subtitle}` : info.title,
+        )!,
+        authors: info.authors ?? [],
+        publisher: clean(info.publisher),
+        publicationYear: parseYear(info.publishedDate),
+        isbn: info.industryIdentifiers?.find((identifier) =>
+          identifier.type?.startsWith("ISBN"),
+        )?.identifier,
+        languageCode: normalizeLanguage(info.language),
+        numPages: info.pageCount,
+        coverUrl: (info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail)?.replace(
+          /^http:/,
+          "https:",
+        ),
+      }));
+  } catch {
+    return [];
+  }
 }
 
 async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
@@ -77,83 +130,6 @@ async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
         isbn,
         numPages: entry.number_of_pages,
         coverUrl: entry.cover?.large ?? entry.cover?.medium,
-      },
-    ];
-  } catch {
-    return [];
-  }
-}
-
-async function googleBooksByIsbn(isbn: string): Promise<MetadataResult[]> {
-  try {
-    const response = await fetch(
-      `https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`,
-      FETCH_OPTIONS,
-    );
-    if (!response.ok) return [];
-    const payload = (await response.json()) as {
-      items?: {
-        volumeInfo?: {
-          title?: string;
-          authors?: string[];
-          publisher?: string;
-          publishedDate?: string;
-          pageCount?: number;
-          language?: string;
-          imageLinks?: { thumbnail?: string; smallThumbnail?: string };
-        };
-      }[];
-    };
-
-    return (payload.items ?? [])
-      .map((item) => item.volumeInfo)
-      .filter((info): info is NonNullable<typeof info> => Boolean(info?.title))
-      .map((info) => ({
-        source: "googlebooks" as const,
-        title: info.title!,
-        authors: info.authors ?? [],
-        publisher: clean(info.publisher),
-        publicationYear: parseYear(info.publishedDate),
-        isbn,
-        languageCode: normalizeLanguage(info.language),
-        numPages: info.pageCount,
-        coverUrl: (info.imageLinks?.thumbnail ?? info.imageLinks?.smallThumbnail)?.replace(
-          /^http:/,
-          "https:",
-        ),
-      }));
-  } catch {
-    return [];
-  }
-}
-
-async function cobissByIsbn(isbn: string): Promise<MetadataResult[]> {
-  try {
-    const response = await fetch(
-      `https://plus.bg.cobiss.net/opac7/bib/search?q=${encodeURIComponent(isbn)}`,
-      FETCH_OPTIONS,
-    );
-    if (!response.ok) return [];
-    const html = await response.text();
-    const $ = cheerio.load(html);
-
-    const meta = (name: string) => $(`meta[name="${name}"]`).attr("content");
-    const title = clean(meta("citation_title")) ?? clean($("h1").first().text());
-    if (!title) return [];
-
-    const authors = $('meta[name="citation_author"]')
-      .map((_, element) => clean($(element).attr("content")))
-      .get()
-      .filter((name): name is string => Boolean(name));
-
-    return [
-      {
-        source: "cobiss",
-        title,
-        authors,
-        publisher: clean(meta("citation_publisher")),
-        publicationYear: parseYear(meta("citation_publication_date")),
-        isbn: clean(meta("citation_isbn")) ?? isbn,
       },
     ];
   } catch {
@@ -197,80 +173,31 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
   }
 }
 
-async function googleBooksByTitle(query: string): Promise<MetadataResult[]> {
-  try {
-    const response = await fetch(
-      `https://www.googleapis.com/books/v1/volumes?q=intitle:${encodeURIComponent(query)}&maxResults=8`,
-      FETCH_OPTIONS,
-    );
-    if (!response.ok) return [];
-    const payload = (await response.json()) as {
-      items?: {
-        volumeInfo?: {
-          title?: string;
-          authors?: string[];
-          publisher?: string;
-          publishedDate?: string;
-          pageCount?: number;
-          language?: string;
-          imageLinks?: { thumbnail?: string };
-          industryIdentifiers?: { type?: string; identifier?: string }[];
-        };
-      }[];
-    };
-
-    return (payload.items ?? [])
-      .map((item) => item.volumeInfo)
-      .filter((info): info is NonNullable<typeof info> => Boolean(info?.title))
-      .map((info) => ({
-        source: "googlebooks" as const,
-        title: info.title!,
-        authors: info.authors ?? [],
-        publisher: clean(info.publisher),
-        publicationYear: parseYear(info.publishedDate),
-        isbn: info.industryIdentifiers?.find((identifier) =>
-          identifier.type?.startsWith("ISBN"),
-        )?.identifier,
-        languageCode: normalizeLanguage(info.language),
-        numPages: info.pageCount,
-        coverUrl: info.imageLinks?.thumbnail?.replace(/^http:/, "https:"),
-      }));
-  } catch {
-    return [];
-  }
-}
-
-function byTitle(a: MetadataResult, b: MetadataResult): number {
-  return a.title.localeCompare(b.title);
-}
-
-/** ISBN lookup chain: Cobiss for Bulgarian prefixes, then Open Library, then Google Books. */
+/**
+ * ISBN lookup: Google Books first (requires GOOGLE_BOOKS_API_KEY for reliable
+ * quota; without it the anonymous quota is quickly exhausted), Open Library as
+ * the fallback.
+ */
 export async function lookupByIsbn(isbn: string): Promise<MetadataResult[]> {
-  const isBulgarian = isbn.startsWith("978954") || isbn.startsWith("978619");
-
-  if (isBulgarian) {
-    const cobiss = await cobissByIsbn(isbn);
-    if (cobiss.length > 0) return cobiss;
-  }
-
-  const openLibrary = await openLibraryByIsbn(isbn);
-  if (openLibrary.length > 0) return openLibrary;
-
-  return googleBooksByIsbn(isbn);
+  const google = await googleBooks(`isbn:${isbn}`);
+  if (google.length > 0) return google;
+  return openLibraryByIsbn(isbn);
 }
 
-/** Title lookup: Open Library and Google Books, merged. */
+/** Title lookup: Google Books and Open Library, merged. */
 export async function lookupByTitle(query: string): Promise<MetadataResult[]> {
-  const [openLibrary, googleBooks] = await Promise.all([
+  const [google, openLibrary] = await Promise.all([
+    googleBooks(query),
     openLibraryByTitle(query),
-    googleBooksByTitle(query),
   ]);
 
   const merged = new Map<string, MetadataResult>();
-  for (const result of [...openLibrary, ...googleBooks]) {
+  for (const result of [...google, ...openLibrary]) {
     const key = `${result.title.toLowerCase()}|${(result.authors[0] ?? "").toLowerCase()}`;
     if (!merged.has(key)) merged.set(key, result);
   }
 
-  return [...merged.values()].sort(byTitle).slice(0, 12);
+  return [...merged.values()]
+    .sort((a, b) => a.title.localeCompare(b.title))
+    .slice(0, 12);
 }

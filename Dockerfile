@@ -20,8 +20,14 @@ RUN pnpm prisma generate && pnpm build
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-RUN addgroup -S nodejs && adduser -S nextjs -G nodejs \
-  && mkdir -p /app/data/images && chown -R nextjs:nodejs /app/data
+# openssl is required by Prisma engines on Alpine. The Prisma CLI runs
+# `migrate deploy` from the entrypoint, so the app container is self-contained
+# (no separate migration service is needed when redeploying from Portainer).
+RUN apk add --no-cache openssl \
+  && addgroup -S nodejs && adduser -S nextjs -G nodejs \
+  && mkdir -p /app/data/images /home/nextjs/.cache \
+  && chown -R nextjs:nodejs /app/data /home/nextjs \
+  && npm install -g --no-fund --no-audit prisma@6.19.3
 COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
 COPY --from=builder /app/public ./public

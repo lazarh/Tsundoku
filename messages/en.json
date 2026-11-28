@@ -437,7 +437,6 @@
     "resultsTitle": "Results",
     "manualEntry": "Enter manually",
     "providers": {
-      "cobiss": "Cobiss",
       "openlibrary": "Open Library",
       "googlebooks": "Google Books"
     }

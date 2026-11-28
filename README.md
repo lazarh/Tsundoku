@@ -66,8 +66,7 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 | `NEXT_PUBLIC_APP_URL` | Public base URL of the app |
 | `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
-| `GOOGLE_BOOKS_API_KEY` | Optional Google Books API key (raises rate limits for metadata lookups) |
-| `COBISS_URL` | Optional Cobiss search URL template with `{query}` (default: Bulgarian Cobiss search) |
+| `GOOGLE_BOOKS_API_KEY` | Google Books API key used for metadata lookups (recommended; the anonymous quota is exhausted quickly) |
 
 ### Production (Docker Compose)
 
@@ -75,19 +74,28 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 docker compose up -d
 ```
 
-Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` service, then starts the standalone Next.js server with persistent database and image volumes. Set `AUTH_SECRET` in `.env` first.
+Brings up PostgreSQL and the standalone Next.js server with persistent database and image volumes. The app container runs `prisma migrate deploy` from its entrypoint before starting. Set `AUTH_SECRET` in `.env` first.
 
-### Deploy to Docker Swarm
+### Deploy to Docker Swarm (Portainer or CLI)
 
-On a Swarm manager with access to the `git.lazarh.work` registry:
+The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app container applies migrations on startup, so a Portainer stack update/redeploy needs no separate migration step.
+
+**Portainer:**
+1. Stacks → Add stack → Repository (this repo) with compose path `stack.yml`, or paste `stack.yml` into the web editor.
+2. Environment variables:
+   - `PUBLIC_URL=https://tsundoku.lazarh.work`
+   - `GOOGLE_BOOKS_API_KEY=<key>`
+   - optionally `APP_PORT`, `DB_NODE`, `APP_NODE`, `APP_IMAGE`
+3. The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must exist (deploy once with `./deploy.sh`, or create them with `docker secret create`).
+4. To ship code changes: run `BUILD_ONLY=1 ./deploy.sh` (or a CI build) to push a new `:latest` image, then use Portainer's **Re-pull image and redeploy**.
+
+**CLI:**
 
 ```bash
 ./deploy.sh
 ```
 
-The script creates the `tsundoku_db_password` and `tsundoku_auth_secret` secrets on first run, builds and pushes the app + migrate images, applies migrations as a one-shot service on the stack network, then deploys `stack.yml`. It aborts before touching the running app if migrations fail.
-
-Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_URL`, `DB_NODE`, `APP_NODE` (both default `dev`). The app publishes `APP_PORT` and is reachable at `PUBLIC_URL` (default `http://dev.house.local:3005`).
+Creates the secrets on first run, builds and pushes the app image, deploys `stack.yml`, and smoke-tests `/sign-in`. Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_URL` (default `https://tsundoku.lazarh.work`), `DB_NODE`, `APP_NODE` (both default `dev`), `GOOGLE_BOOKS_API_KEY`.
 
 ## Scripts
 
@@ -119,7 +127,7 @@ Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_UR
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.
 - Catalogue search, filters, sort, pagination.
-- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and provider chain (Cobiss → Open Library → Google Books for Bulgarian ISBNs; Open Library → Google Books otherwise).
+- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via the Google Books API with Open Library as fallback.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.
 
@@ -150,13 +158,14 @@ Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_UR
 - **M2 — Core Catalogue:** done (manual book CRUD with archive, authors + aliases + merge, collections, catalogue search/filter/sort).
 - **M3 — Series:** done (series CRUD, contiguous slots, drag-and-drop reordering, total management).
 - **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
-- **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, provider chain with Cobiss/Open Library/Google Books, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
+- **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, Google Books API with Open Library fallback, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
 - **M6 — Analytics & Data:** done (statistics with catalogue filters, CSV export, owner-only JSON backup/restore).
 - **M7 — Release Prep:** done (loading/error states, scan shortcut, validation tests, documentation).
 
 ## Known Limitations
 
-- Cobiss lookup is best-effort HTML scraping; the chain falls back to Open Library/Google Books.
+- Google Books lookups need `GOOGLE_BOOKS_API_KEY`; without it the anonymous quota is quickly exhausted. Cobiss was removed — its catalogue is behind a bot challenge and cannot be scraped server-side.
+- Camera scanning requires HTTPS (or localhost); plain-HTTP origins do not expose `getUserMedia`.
 - Batch scanning queues items for one-at-a-time review rather than bulk saving.
 - Backup covers database records only; image files stay in `IMAGES_DIR`.
 - Archived records are read-only; there is no restore-from-archive or undo.

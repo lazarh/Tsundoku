@@ -30,7 +30,7 @@ An application for cataloguing books, magazines, and other printed media, suppor
 | Barcode Scanning | `@zxing/library` + `getUserMedia()` webcam feed |
 | Drag & Drop | dnd-kit (series slot reordering) |
 | Forms & Validation | react-hook-form + zod |
-| HTML Parsing | cheerio (Cobiss lookup) |
+| HTML Parsing | — (Cobiss removed; bot-protected) |
 | CSV Export | Hand-rolled writer (no third-party library) |
 | Tests | Vitest (unit) + Playwright (e2e) + Prisma integration |
 | Deployment | Docker Compose (app + PostgreSQL + data volume) |
@@ -230,21 +230,16 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 2. **Validate & Normalize:** Any payload from any supported symbology that passes the ISBN checksum is accepted (covers ISBNs printed as Code-128/39); ISBN-10 is converted to ISBN-13. Everything else is rejected with "Not a book barcode".
 3. **Duplicate Check:** Check the family library by ISBN/ISSN or normalized Title + Author. If found, prompt to view/edit the existing record or proceed anyway.
 4. **Provider Lookup Chain:**
-   * **If prefix is `978954` or `978619` (Bulgarian ISBNs):**
-     1. Cobiss (HTML parsing via cheerio)
-     2. Open Library *(fallback)*
-     3. Google Books *(fallback)*
-   * **Else (all other prefixes):**
-     1. Open Library
-     2. Google Books
-   * WorldCat Search API remains a dormant config point (no WSKey configured in Phase 1).
+   1. **Google Books API** (requires `GOOGLE_BOOKS_API_KEY`; the anonymous quota is quickly exhausted)
+   2. **Open Library** *(fallback)*
+   * Cobiss was evaluated and removed: its catalogue is protected by a browser bot challenge, so server-side lookup cannot work. WorldCat remains a dormant config point (no WSKey in Phase 1).
 5. **Selection & Creation:**
    * Multiple results → selection list (`title`, `author`, `publisher`, `year`).
    * Accept → prefilled `Book` form + auto-fetched cover (Open Library/Google Books).
    * Reject / No results → manual entry.
 
 ### Manual Search Flow
-* Search by Title, ISBN, or ISSN using the same provider chain (Title searches primarily query Open Library and Google Books).
+* Search by Title, ISBN, or ISSN using the same providers (Title searches query Google Books and Open Library).
 
 ### Duplicate Matching Rules
 * ISBN/ISSN: exact match after ISBN-10 → ISBN-13 normalization.

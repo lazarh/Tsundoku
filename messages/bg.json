@@ -437,7 +437,6 @@
     "resultsTitle": "Резултати",
     "manualEntry": "Въведи ръчно",
     "providers": {
-      "cobiss": "Cobiss",
       "openlibrary": "Open Library",
       "googlebooks": "Google Books"
     }
