@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { containsCyrillic, decodeHtmlBody } from "@/lib/providers";
+import {
+  containsCyrillic,
+  decodeHtmlBody,
+  parseGooglePageMetadata,
+} from "@/lib/providers";
 
 describe("containsCyrillic", () => {
   it("detects Cyrillic titles", () => {
@@ -12,6 +16,27 @@ describe("containsCyrillic", () => {
 
   it("ignores Latin text with diacritics", () => {
     expect(containsCyrillic("Café")).toBe(false);
+  });
+});
+
+describe("parseGooglePageMetadata", () => {
+  it("extracts the localized title and author", () => {
+    const html = `<html><head>
+      <meta property="og:title" content="Градинарят и смъртта">
+      <title>Градинарят и смъртта - Георги Господинов - Google Книги</title>
+    </head></html>`;
+    expect(parseGooglePageMetadata(html)).toEqual({
+      title: "Градинарят и смъртта",
+      authors: ["Георги Господинов"],
+    });
+  });
+
+  it("returns undefined for a Latin page", () => {
+    const html = `<html><head>
+      <meta property="og:title" content="Vremeubežište">
+      <title>Vremeubežište - Georgi Gospodinov - Google Books</title>
+    </head></html>`;
+    expect(parseGooglePageMetadata(html)).toBeUndefined();
   });
 });
 

@@ -20,6 +20,11 @@ export type MetadataResult = {
   googleId?: string;
 };
 
+export type LocalizedPageMetadata = {
+  title: string;
+  authors?: string[];
+};
+
 const FETCH_OPTIONS: RequestInit = {
   cache: "no-store",
   headers: {
@@ -245,11 +250,55 @@ export function decodeHtmlBody(
 /**
  * The Google Books API returns a transliterated title for some Bulgarian
  * editions, but the localized volume page exposes the Cyrillic title in
- * `og:title`. Fetch it so we can search for the Cyrillic API record.
+ * `og:title` (and often the author in the page `<title>`). Parse it so we can
+ * either find a Cyrillic API record or merge the localized values.
  */
-async function googleVolumeTitle(
+export function parseGooglePageMetadata(
+  html: string,
+): LocalizedPageMetadata | undefined {
+  const ogMatch =
+    html.match(
+      /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i,
+    ) ??
+    html.match(
+      /<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:title["']/i,
+    );
+  const ogTitle = ogMatch ? decodeHtmlEntities(ogMatch[1]).trim() : "";
+
+  const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/i);
+  const pageTitle = titleMatch
+    ? decodeHtmlEntities(titleMatch[1])
+        .replace(/\s*-\s*Google (Книги|Books)\s*$/i, "")
+        .trim()
+    : "";
+  const parts = pageTitle.split(/\s+-\s+/);
+
+  const title = ogTitle || parts[0];
+  if (!title || !containsCyrillic(title)) return undefined;
+
+  const parsedAuthors = parts
+    .slice(1)
+    .join(" - ")
+    .split(/\s*,\s*/)
+    .map((author) => author.trim())
+    .filter(Boolean);
+
+  return {
+    title,
+    authors:
+      parsedAuthors.length > 0 && parsedAuthors.some(containsCyrillic)
+        ? parsedAuthors
+        : undefined,
+  };
+}
+
+/**
+ * Fetches the localized Google Books volume page. The page may be served as
+ * windows-1251, so decode using its declared charset.
+ */
+async function googleVolumeLocalized(
   googleId: string,
-): Promise<string | undefined> {
+): Promise<LocalizedPageMetadata | undefined> {
   try {
     const response = await fetch(
       `https://books.google.com/books?id=${encodeURIComponent(googleId)}&hl=bg`,
@@ -268,17 +317,7 @@ async function googleVolumeTitle(
       new Uint8Array(await response.arrayBuffer()),
       response.headers.get("content-type") ?? "",
     );
-    const patterns = [
-      /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i,
-      /<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:title["']/i,
-    ];
-
-    for (const pattern of patterns) {
-      const match = html.match(pattern);
-      const title = match ? decodeHtmlEntities(match[1]).trim() : "";
-      if (title && containsCyrillic(title)) return title;
-    }
-    return undefined;
+    return parseGooglePageMetadata(html);
   } catch {
     return undefined;
   }
@@ -328,11 +367,12 @@ async function enrichBulgarian(
 
   if (!isBulgarian || containsCyrillic(top.title)) return google;
 
+  const localized = top.googleId
+    ? await googleVolumeLocalized(top.googleId)
+    : undefined;
+
   const queries: string[] = [];
-  if (top.googleId) {
-    const localized = await googleVolumeTitle(top.googleId);
-    if (localized) queries.push(`intitle:${localized}`);
-  }
+  if (localized) queries.push(`intitle:${localized.title}`);
   const latinTitle = top.title.replace(/"/g, "").trim();
   if (latinTitle) queries.push(`intitle:${latinTitle}`);
 
@@ -345,6 +385,22 @@ async function enrichBulgarian(
     if (cyrillic.length > 0) {
       return sortEnriched(cyrillic, top.publicationYear, isbn);
     }
+  }
+
+  // No separate Cyrillic API record: use the localized page metadata itself.
+  if (localized) {
+    return [
+      {
+        ...top,
+        title: localized.title,
+        authors:
+          localized.authors && localized.authors.length > 0
+            ? localized.authors
+            : top.authors,
+        isbn,
+      },
+      ...google.slice(1),
+    ];
   }
 
   return google;
