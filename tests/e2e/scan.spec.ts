@@ -31,3 +31,32 @@ test("scan page renders camera and manual search", async ({ page }) => {
     .fill("Dune");
   await expect(page.getByRole("button", { name: "Search" })).toBeEnabled();
 });
+
+test("saving a scanned book stays on the scan page", async ({ page }) => {
+  const stamp = Date.now();
+  const email = `scan-save-${stamp}@example.com`;
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Scan Saver");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
+
+  await page.getByPlaceholder("Family name").fill(`Scan Save Family ${stamp}`);
+  await page.getByRole("button", { name: "Create family" }).click();
+  await expect(page).toHaveURL(/\/home$/, { timeout: 15_000 });
+
+  await page.goto("/scan");
+  await page.getByRole("button", { name: "Enter manually" }).click();
+
+  await page.getByLabel(/^Title/).fill("Scanned From Queue");
+  await page.getByLabel(/^Author\(s\)/).fill("Queue Author");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page).toHaveURL(/\/scan$/, { timeout: 15_000 });
+  await expect(
+    page.getByText("Saved. Removed from the scan queue."),
+  ).toBeVisible();
+  await expect(page.getByText("Nothing scanned yet.")).toBeVisible();
+});

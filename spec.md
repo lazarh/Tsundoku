@@ -159,6 +159,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 ### Add Book
 * **Scan Barcode (browser camera + ZXing):**
   * **Modes:** Single scan and continuous/batch scan (scan multiple books in sequence, queue results, review before saving).
+  * **Batch Review:** Saving a reviewed item keeps the scan queue on screen and removes only that item. The queue can also be created in one action ("Create all books"), which skips duplicate ISBNs and items without metadata.
   * **Validation:** Validate EAN/ISBN checksums; normalize ISBN-10 → ISBN-13; reject non-book barcodes.
   * **Duplicate Detection:** Check by ISBN/ISSN or Title + Author within the family. If already catalogued, prompt *"already in catalogue"* with options to view/edit the existing record or add anyway.
   * **Results Handling:** Execute the provider search chain. Multiple results → selection list (`title`, `author`, `publisher`, `year`).
@@ -281,7 +282,7 @@ The `Condition` dropdown shows the following descriptions verbatim:
 ## 12. Error Handling & UX Rules
 
 * **Confirmations:** Display confirmation dialogs for all destructive actions (delete collection/series/wishlist/listing, archive, author merge, restore).
-* **Constraints:** No bulk operations and no undo functionality.
+* **Constraints:** No bulk operations outside the batch-scan queue ("Create all books"), and no undo functionality.
 * **Form Validation:** Enforce required fields (`Title`, at least one `Author`, `Language`) before saving.
 * **Search Fallbacks:** Exhaust the provider fallback chain on search failures; if all providers fail, gracefully fall back to manual entry.
 * **Invitations:** Expired or revoked invitations show a clear "invitation no longer valid" state; invitations are single-use.

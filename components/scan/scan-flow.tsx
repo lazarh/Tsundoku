@@ -5,9 +5,15 @@
 
 import { Camera, Loader2, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { BookForm, type BookFormInitial } from "@/components/books/book-form";
+import { ConfirmSubmitButton } from "@/components/confirm-submit";
+import {
+  createScannedBooks,
+  type ScanBulkState,
+  type ScannedBookInput,
+} from "@/lib/actions/scan";
 import { normalizeIsbn } from "@/lib/isbn";
 
 type ScanResult = {
@@ -74,8 +80,30 @@ export function ScanFlow({
   const [prefill, setPrefill] = useState<{
     isbn: string;
     result?: ScanResult;
+    itemId?: string;
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const [bulkState, bulkAction, bulkPending] = useActionState(
+    async (previous: ScanBulkState, formData: FormData) => {
+      const result = await createScannedBooks(previous, formData);
+      if (result.ok) {
+        setQueue([]);
+        setReviewing(null);
+        setPrefill(null);
+        setMessage(null);
+        setSuccess(
+          t("createAllSuccess", {
+            created: result.created ?? 0,
+            skipped: result.skipped ?? 0,
+          }),
+        );
+      }
+      return result;
+    },
+    {} as ScanBulkState,
+  );
 
   const [searchMode, setSearchMode] = useState<"isbn" | "title">("isbn");
   const [searchQuery, setSearchQuery] = useState("");
@@ -132,6 +160,7 @@ export function ScanFlow({
     }
     lastScanRef.current = { code: isbn, at: now };
     setMessage(null);
+    setSuccess(null);
 
     const id = `${isbn}-${now}`;
     setQueue((previous) => [
@@ -236,19 +265,37 @@ export function ScanFlow({
     setSearchError(null);
   }
 
-  function applyResult(result: ScanResult, isbn: string) {
+  function applyResult(result: ScanResult, isbn: string, itemId?: string) {
     stopCamera();
-    setPrefill({ isbn: result.isbn ?? isbn, result });
+    setPrefill({ isbn: result.isbn ?? isbn, result, itemId });
     setReviewing(null);
     setSearchResults(null);
   }
 
-  function manualEntry(isbn: string) {
+  function manualEntry(isbn: string, itemId?: string) {
     stopCamera();
-    setPrefill({ isbn });
+    setPrefill({ isbn, itemId });
     setReviewing(null);
     setSearchResults(null);
   }
+
+  const bulkItems: ScannedBookInput[] = queue.flatMap((item) => {
+    const result = item.results[0];
+    if (item.status !== "ready" || !result) return [];
+
+    return [
+      {
+        isbn: result.isbn ?? item.isbn,
+        title: result.title,
+        authors: result.authors,
+        publisher: result.publisher,
+        publicationYear: result.publicationYear,
+        numPages: result.numPages,
+        languageCode: result.languageCode,
+        coverUrl: result.coverUrl,
+      },
+    ];
+  });
 
   if (prefill) {
     return (
@@ -264,12 +311,24 @@ export function ScanFlow({
           locale={locale}
           collections={collections}
           initial={initialFrom(prefill.isbn, prefill.result)}
+          stayOnPage
+          onSaved={() => {
+            if (prefill.itemId) {
+              setQueue((previous) =>
+                previous.filter((item) => item.id !== prefill.itemId),
+              );
+            }
+            setReviewing(null);
+            setPrefill(null);
+            setMessage(null);
+            setSuccess(t("savedOne"));
+          }}
         />
       </div>
     );
   }
 
-  const resultList = (results: ScanResult[], isbn: string) => (
+  const resultList = (results: ScanResult[], isbn: string, itemId?: string) => (
     <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {results.map((result, index) => (
         <li
@@ -289,7 +348,7 @@ export function ScanFlow({
           </div>
           <button
             type="button"
-            onClick={() => applyResult(result, isbn)}
+            onClick={() => applyResult(result, isbn, itemId)}
             className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
           >
             {t("use")}
@@ -349,7 +408,35 @@ export function ScanFlow({
       </section>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold">{t("queueTitle")}</h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold">{t("queueTitle")}</h2>
+          {bulkItems.length > 0 && (
+            <form action={bulkAction} className="flex items-center gap-2">
+              <input
+                type="hidden"
+                name="items"
+                value={JSON.stringify(bulkItems)}
+              />
+              <ConfirmSubmitButton
+                message={t("createAllConfirm", { count: bulkItems.length })}
+                disabled={bulkPending}
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50"
+              >
+                {bulkPending
+                  ? t("creatingAll")
+                  : t("createAll", { count: bulkItems.length })}
+              </ConfirmSubmitButton>
+            </form>
+          )}
+        </div>
+
+        {success && (
+          <p className="mb-2 text-sm text-green-600">{success}</p>
+        )}
+        {bulkState.error && (
+          <p className="mb-2 text-sm text-red-600">{t("bulkError")}</p>
+        )}
+
         {queue.length === 0 ? (
           <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">
             {t("emptyQueue")}
@@ -432,9 +519,9 @@ export function ScanFlow({
                   onClick={() => {
                     const first = reviewing.results[0];
                     if (first) {
-                      applyResult(first, reviewing.isbn);
+                      applyResult(first, reviewing.isbn, reviewing.id);
                     } else {
-                      manualEntry(reviewing.isbn);
+                      manualEntry(reviewing.isbn, reviewing.id);
                     }
                   }}
                   className="text-xs font-medium text-primary hover:underline"
@@ -451,13 +538,13 @@ export function ScanFlow({
               {t("statusLoading")}
             </p>
           ) : reviewing.results.length > 0 ? (
-            resultList(reviewing.results, reviewing.isbn)
+            resultList(reviewing.results, reviewing.isbn, reviewing.id)
           ) : (
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-sm text-muted-foreground">{t("statusNone")}</p>
               <button
                 type="button"
-                onClick={() => manualEntry(reviewing.isbn)}
+                onClick={() => manualEntry(reviewing.isbn, reviewing.id)}
                 className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
               >
                 {t("manualAdd")}

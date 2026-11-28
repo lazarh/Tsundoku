@@ -66,16 +66,27 @@ export function BookForm({
   collections,
   listId,
   defaultStatus,
+  stayOnPage = false,
+  onSaved,
 }: {
   locale: string;
   initial?: BookFormInitial;
   collections: CollectionOption[];
   listId?: string;
   defaultStatus?: string;
+  stayOnPage?: boolean;
+  onSaved?: (id: string) => void;
 }) {
   const t = useTranslations("book");
   const enums = useTranslations("enums");
-  const [state, formAction, pending] = useActionState(saveBook, {} as BookActionState);
+  const [state, formAction, pending] = useActionState(
+    async (previous: BookActionState, formData: FormData) => {
+      const result = await saveBook(previous, formData);
+      if (result.ok && result.id) onSaved?.(result.id);
+      return result;
+    },
+    {} as BookActionState,
+  );
   const [mediaType, setMediaType] = useState(initial?.mediaType ?? "BOOK");
 
   const errorMessages: Record<string, string> = {
@@ -95,11 +106,9 @@ export function BookForm({
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="locale" value={locale} />
+      {stayOnPage && <input type="hidden" name="stayOnPage" value="true" />}
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       {listId && <input type="hidden" name="listId" value={listId} />}
-      {initial?.coverUrl && (
-        <input type="hidden" name="coverUrl" value={initial.coverUrl} />
-      )}
       {initial?.coverUrl && (
         <input type="hidden" name="coverUrl" value={initial.coverUrl} />
       )}

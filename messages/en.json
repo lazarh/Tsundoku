@@ -449,7 +449,13 @@
       "openlibrary": "Open Library",
       "googlebooks": "Google Books",
       "serper": "Serper + AI"
-    }
+    },
+    "savedOne": "Saved. Removed from the scan queue.",
+    "createAll": "Create all books ({count})",
+    "createAllConfirm": "Create all {count} books in the catalogue?",
+    "createAllSuccess": "Created: {created}. Skipped: {skipped}.",
+    "creatingAll": "Creating…",
+    "bulkError": "Could not create the books. Try again."
   },
   "statistics": {
     "title": "Statistics",

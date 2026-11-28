@@ -12,9 +12,10 @@ import {
   STATUS_VALUES,
 } from "@/lib/options";
 import { archiveSchema, bookSchema } from "@/lib/validation";
+import { resolveAuthorIds } from "@/lib/author-utils";
 import { saveImageFromUrl, saveUploadedImage } from "@/lib/storage";
 
-export type BookActionState = { error?: string };
+export type BookActionState = { error?: string; ok?: true; id?: string };
 
 function optionalString(value: FormDataEntryValue | null): string | undefined {
   const text = String(value ?? "").trim();
@@ -57,28 +58,6 @@ function parseAuthorNames(value: FormDataEntryValue | null): string[] {
   });
 }
 
-async function resolveAuthors(familyId: string, names: string[]) {
-  const ids: string[] = [];
-
-  for (const name of names) {
-    let author = await prisma.author.findFirst({
-      where: { familyId, name: { equals: name, mode: "insensitive" } },
-      select: { id: true },
-    });
-
-    if (!author) {
-      author = await prisma.author.create({
-        data: { familyId, name },
-        select: { id: true },
-      });
-    }
-
-    if (!ids.includes(author.id)) ids.push(author.id);
-  }
-
-  return ids;
-}
-
 export async function saveBook(
   _previous: BookActionState,
   formData: FormData,
@@ -87,6 +66,7 @@ export async function saveBook(
   if (!session || !familyId) return { error: "session" };
 
   const locale = String(formData.get("locale") ?? "en");
+  const stayOnPage = String(formData.get("stayOnPage") ?? "") === "true";
   const id = optionalString(formData.get("id"));
   const listId = optionalString(formData.get("listId"));
 
@@ -130,7 +110,7 @@ export async function saveBook(
   }
 
   const data = parsed.data;
-  const authorIds = await resolveAuthors(familyId, data.authorNames);
+  const authorIds = await resolveAuthorIds(familyId, data.authorNames);
 
   const coverUpload = formData.get("cover");
   const coverUrl = optionalString(formData.get("coverUrl"));
@@ -196,6 +176,7 @@ export async function saveBook(
     });
 
     revalidatePath("/", "layout");
+    if (stayOnPage) return { ok: true, id };
     redirect(localePath(locale, `/catalogue/${id}`));
   }
 
@@ -221,10 +202,12 @@ export async function saveBook(
       skipDuplicates: true,
     });
     revalidatePath("/", "layout");
+    if (stayOnPage) return { ok: true, id: created.id };
     redirect(localePath(locale, `/to-acquire/${wishlist.id}`));
   }
 
   revalidatePath("/", "layout");
+  if (stayOnPage) return { ok: true, id: created.id };
   redirect(localePath(locale, `/catalogue/${created.id}`));
 }
 

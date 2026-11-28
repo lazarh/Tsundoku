@@ -139,7 +139,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.
 - Catalogue search, filters, sort, pagination.
-- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers.
+- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers. Batch items stay queued after saving one and can be created in bulk.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.
 
@@ -180,7 +180,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Google Books mode needs `GOOGLE_BOOKS_API_KEY`; some Bulgarian editions have transliterated Latin titles in that mode.
 - Cobiss remains unsupported directly: its catalogue is behind an Anubis bot challenge and cannot be scraped server-side.
 - Camera scanning requires HTTPS (or localhost); plain-HTTP origins do not expose `getUserMedia`.
-- Batch scanning queues items for one-at-a-time review rather than bulk saving.
+- Batch scanning queues items for one-at-a-time review or a bulk **Create all books** action; saving one item keeps the rest of the queue intact. Bulk creation skips duplicate ISBNs and items without metadata.
 - Backup covers database records only; image files stay in `IMAGES_DIR`.
 - Archived records are read-only; there is no restore-from-archive or undo.
 

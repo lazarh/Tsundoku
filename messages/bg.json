@@ -449,7 +449,13 @@
       "openlibrary": "Open Library",
       "googlebooks": "Google Books",
       "serper": "Serper + AI"
-    }
+    },
+    "savedOne": "Записано. Премахнато от списъка за сканиране.",
+    "createAll": "Създай всички книги ({count})",
+    "createAllConfirm": "Да се създадат ли всички {count} книги в каталога?",
+    "createAllSuccess": "Създадени: {created}. Пропуснати: {skipped}.",
+    "creatingAll": "Създаване…",
+    "bulkError": "Книгите не можаха да бъдат създадени. Опитайте отново."
   },
   "statistics": {
     "title": "Статистика",
