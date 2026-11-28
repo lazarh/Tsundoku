@@ -3,6 +3,9 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 export default async function SignUpPage() {
   const t = await getTranslations("auth");
+  const inviteRequired = Boolean(
+    process.env.REGISTRATION_INVITE_CODE?.trim(),
+  );
 
   return (
     <div>
@@ -11,7 +14,7 @@ export default async function SignUpPage() {
       </h1>
       <p className="mt-2 text-sm text-muted-foreground">{t("signUpSubtitle")}</p>
       <div className="mt-8">
-        <SignUpForm />
+        <SignUpForm inviteRequired={inviteRequired} />
       </div>
     </div>
   );

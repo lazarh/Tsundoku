@@ -53,6 +53,8 @@ Open [http://localhost:3000](http://localhost:3000).
 2. **Create your family** on the onboarding screen — you become its Owner.
 3. Invite members from **Settings → Family**.
 
+If `REGISTRATION_INVITE_CODE` is set, new accounts must enter that code on the sign-up screen.
+
 Invitations are emailed when SMTP is configured; otherwise the invitation link is printed to the server console, and invitees can accept pending invitations from the onboarding screen after signing up with the invited email address.
 
 > Camera-based barcode scanning (Milestone 5) requires a secure context — use HTTPS or `localhost`.
@@ -64,6 +66,7 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 | `DATABASE_URL` | PostgreSQL connection string |
 | `AUTH_SECRET` | Secret for better-auth sessions (32+ random bytes) |
 | `NEXT_PUBLIC_APP_URL` | Public base URL of the app |
+| `REGISTRATION_INVITE_CODE` | Optional; when set, sign-up requires this invitation code |
 | `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
 | `GOOGLE_BOOKS_API_KEY` | Google Books API key used for metadata lookups (recommended; the anonymous quota is exhausted quickly) |
@@ -83,8 +86,9 @@ The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app con
 **Portainer:**
 1. Stacks → Add stack → Repository (this repo) with compose path `stack.yml`, or paste `stack.yml` into the web editor.
 2. Environment variables:
-   - `PUBLIC_URL=https://tsundoku.lazarh.work`
+   - `PUBLIC_URL=https://your-domain.example`
    - `GOOGLE_BOOKS_API_KEY=<key>`
+   - `REGISTRATION_INVITE_CODE=<code>` (optional; restricts sign-up)
    - optionally `APP_PORT`, `DB_NODE`, `APP_NODE`, `APP_IMAGE`
    - `DB_NODE`/`APP_NODE` must be **Swarm node hostnames** from `docker node ls` (e.g. `dev`), not DNS names like `dev.house.local` — a mismatch leaves Postgres Pending.
 3. The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must exist (deploy once with `./deploy.sh`, or create them with `docker secret create`).
@@ -96,7 +100,7 @@ The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app con
 ./deploy.sh
 ```
 
-Creates the secrets on first run, builds and pushes the app image, deploys `stack.yml`, and smoke-tests `/sign-in`. Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_URL` (default `https://tsundoku.lazarh.work`), `DB_NODE`, `APP_NODE` (both default `dev`), `GOOGLE_BOOKS_API_KEY`.
+Creates the secrets on first run, builds and pushes the app image, deploys `stack.yml`, and smoke-tests `/sign-in`. Overrides: `STACK`, `IMAGE_BASE`, `TAG`, `APP_PORT` (default `3005`), `PUBLIC_URL` (default `http://localhost:3005`), `DB_NODE`, `APP_NODE` (both default `dev`), `GOOGLE_BOOKS_API_KEY`, `REGISTRATION_INVITE_CODE`.
 
 ## Scripts
 
@@ -123,7 +127,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 
 ## Features
 
-- Family library with invitation-based membership (Owner/Member).
+- Family library with invitation-based membership (Owner/Member), with optional invite-code-gated registration.
 - Books, magazines, comics: full metadata, condition, shelf location, signed/read state, acquisitions, cover upload/auto-fetch.
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.

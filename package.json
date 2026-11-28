@@ -48,13 +48,5 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.23.0",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@parcel/watcher",
-      "@swc/core",
-      "esbuild",
-      "prisma"
-    ]
-  }
+  "packageManager": "pnpm@12.23.0"
 }

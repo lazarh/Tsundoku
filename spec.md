@@ -47,7 +47,7 @@ An application for cataloguing books, magazines, and other printed media, suppor
 
 ## 4. Accounts & Families
 
-* **Registration/Login:** Email + password via better-auth. (OAuth deferred.)
+* **Registration/Login:** Email + password via better-auth. (OAuth deferred.) When `REGISTRATION_INVITE_CODE` is configured, sign-up requires the matching invitation code; otherwise registration is open.
 * **Family:** A better-auth *organization*. The first registered user creates a family (optionally naming it) and becomes its **Owner**. A user belongs to exactly one family in Phase 1.
 * **Invitations:** The Owner invites another user by email. The invitation is `PENDING` until the recipient registers (or logs in) and accepts; expired or revoked invitations cannot be accepted. On acceptance the user becomes a **Member** of the family.
 * **Roles:**

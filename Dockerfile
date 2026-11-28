@@ -23,11 +23,15 @@ ENV NODE_ENV=production
 # openssl is required by Prisma engines on Alpine. The Prisma CLI runs
 # `migrate deploy` from the entrypoint, so the app container is self-contained
 # (no separate migration service is needed when redeploying from Portainer).
+# Install the CLI with npm overrides so its transitive dependencies use the
+# patched effect/deepmerge-ts versions from the advisories.
 RUN apk add --no-cache openssl \
   && addgroup -S nodejs && adduser -S nextjs -G nodejs \
-  && mkdir -p /app/data/images /home/nextjs/.cache \
+  && mkdir -p /app/data/images /home/nextjs/.cache /opt/prisma \
   && chown -R nextjs:nodejs /app/data /home/nextjs \
-  && npm install -g --no-fund --no-audit prisma@6.19.3
+  && printf '%s\n' '{"private":true,"dependencies":{"prisma":"6.19.3"},"overrides":{"effect":"3.22.1","deepmerge-ts":"8.0.2"}}' > /opt/prisma/package.json \
+  && cd /opt/prisma && npm install --omit=dev --no-fund --no-audit \
+  && ln -s /opt/prisma/node_modules/.bin/prisma /usr/local/bin/prisma
 COPY docker/entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
 COPY --from=builder /app/public ./public

@@ -96,7 +96,10 @@
     "signUpTitle": "Create your account",
     "signUpSubtitle": "Start cataloguing with your family.",
     "invalidCredentials": "Invalid email or password.",
-    "genericError": "Something went wrong. Please try again."
+    "genericError": "Something went wrong. Please try again.",
+    "inviteCode": "Invitation code",
+    "inviteCodeHint": "Ask the person who invited you for the code.",
+    "invalidInviteCode": "Invalid invitation code."
   },
   "onboarding": {
     "title": "Set up your family",

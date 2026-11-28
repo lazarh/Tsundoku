@@ -5,12 +5,13 @@ import { useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { authClient } from "@/lib/auth-client";
 
-export function SignUpForm() {
+export function SignUpForm({ inviteRequired }: { inviteRequired: boolean }) {
   const t = useTranslations("auth");
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -23,12 +24,23 @@ export function SignUpForm() {
       name,
       email,
       password,
+      ...(inviteRequired
+        ? {
+            fetchOptions: {
+              headers: { "x-invite-code": inviteCode },
+            },
+          }
+        : {}),
     });
 
     setPending(false);
 
     if (signUpError) {
-      setError(t("genericError"));
+      setError(
+        signUpError.status === 403
+          ? t("invalidInviteCode")
+          : t("genericError"),
+      );
       return;
     }
 
@@ -84,6 +96,26 @@ export function SignUpForm() {
           className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary"
         />
       </div>
+
+      {inviteRequired && (
+        <div>
+          <label htmlFor="inviteCode" className="mb-1 block text-sm font-medium">
+            {t("inviteCode")}
+          </label>
+          <input
+            id="inviteCode"
+            type="text"
+            autoComplete="off"
+            required
+            value={inviteCode}
+            onChange={(event) => setInviteCode(event.target.value)}
+            className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("inviteCodeHint")}
+          </p>
+        </div>
+      )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 

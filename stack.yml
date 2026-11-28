@@ -59,9 +59,10 @@ services:
       DB_HOST: db
       DATABASE_PASSWORD_FILE: /run/secrets/tsundoku_db_password
       AUTH_SECRET_FILE: /run/secrets/tsundoku_auth_secret
-      NEXT_PUBLIC_APP_URL: ${PUBLIC_URL:-https://tsundoku.lazarh.work}
+      NEXT_PUBLIC_APP_URL: ${PUBLIC_URL:-http://localhost:3005}
       IMAGES_DIR: /app/data/images
       GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
+      REGISTRATION_INVITE_CODE: ${REGISTRATION_INVITE_CODE:-}
       RUN_MIGRATIONS: "true"
     secrets:
       - tsundoku_db_password

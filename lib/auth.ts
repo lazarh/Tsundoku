@@ -1,11 +1,43 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { organization } from "better-auth/plugins";
+import { timingSafeEqual } from "node:crypto";
 import nodemailer from "nodemailer";
 import { prisma } from "@/lib/db";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+/**
+ * Registration gate: when REGISTRATION_INVITE_CODE is set, /sign-up/email
+ * requires a matching `x-invite-code` header. When unset, registration is open
+ * (self-host default).
+ */
+function readHeader(headers: unknown, name: string): string | null {
+  if (!headers) return null;
+  if (typeof Headers !== "undefined" && headers instanceof Headers) {
+    return headers.get(name);
+  }
+  if (Array.isArray(headers)) {
+    const entry = headers.find(
+      ([key]) => String(key).toLowerCase() === name.toLowerCase(),
+    );
+    return entry ? String(entry[1]) : null;
+  }
+  if (typeof headers === "object") {
+    const record = headers as Record<string, string>;
+    return record[name] ?? record[name.toLowerCase()] ?? null;
+  }
+  return null;
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
 
 /**
  * Sends the invitation link by email when SMTP is configured.
@@ -58,6 +90,21 @@ export const auth = betterAuth({
     process.env.E2E_DISABLE_RATE_LIMIT === "1" ? { enabled: false } : undefined,
   emailAndPassword: {
     enabled: true,
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+
+      const required = process.env.REGISTRATION_INVITE_CODE?.trim();
+      if (!required) return;
+
+      const provided = readHeader(ctx.headers, "x-invite-code") ?? "";
+      if (!safeEqual(provided, required)) {
+        throw new APIError("FORBIDDEN", {
+          message: "Invalid invitation code",
+        });
+      }
+    }),
   },
   user: {
     additionalFields: {

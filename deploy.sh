@@ -12,9 +12,10 @@
 #   IMAGE_BASE=git.lazarh.work/d3f/tsundoku
 #   TAG=latest
 #   APP_PORT=3005
-#   PUBLIC_URL=https://tsundoku.lazarh.work
+#   PUBLIC_URL=http://localhost:3005
 #   DB_NODE=dev APP_NODE=dev
 #   GOOGLE_BOOKS_API_KEY=...
+#   REGISTRATION_INVITE_CODE=...
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -31,10 +32,11 @@ STACK="${STACK:-tsundoku}"
 IMAGE_BASE="${IMAGE_BASE:-git.lazarh.work/d3f/tsundoku}"
 TAG="${TAG:-latest}"
 APP_PORT="${APP_PORT:-3005}"
-PUBLIC_URL="${PUBLIC_URL:-https://tsundoku.lazarh.work}"
+PUBLIC_URL="${PUBLIC_URL:-http://localhost:3005}"
 DB_NODE="${DB_NODE:-dev}"
 APP_NODE="${APP_NODE:-dev}"
 GOOGLE_BOOKS_API_KEY="${GOOGLE_BOOKS_API_KEY:-}"
+REGISTRATION_INVITE_CODE="${REGISTRATION_INVITE_CODE:-}"
 BUILD_ONLY="${BUILD_ONLY:-0}"
 
 SWARM_STATE="$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || echo unknown)"
@@ -91,6 +93,7 @@ APP_IMAGE="${IMAGE_BASE}:${TAG}" \
   DB_NODE="$DB_NODE" \
   APP_NODE="$APP_NODE" \
   GOOGLE_BOOKS_API_KEY="$GOOGLE_BOOKS_API_KEY" \
+  REGISTRATION_INVITE_CODE="$REGISTRATION_INVITE_CODE" \
   docker stack deploy --with-registry-auth --resolve-image never -c stack.yml "$STACK"
 
 echo "==> waiting for the app to converge (migrations run on startup)"
