@@ -94,9 +94,22 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 
 ### Testing Notes
 
-- Unit tests cover ISBN normalization/validation and CSV escaping; more arrive with their modules.
+- **Unit tests (28):** ISBN normalization/validation, CSV escaping, duplicate matching, and form validation schemas.
+- **E2E tests (8):** smoke (EN/BG), catalogue create/edit, series slots, wishlist promotion, sell/archive, scan page, statistics/export/backup. Playwright runs against the production build (`pnpm build && pnpm start`) with auth rate limiting disabled via `E2E_DISABLE_RATE_LIMIT=1`.
 - E2E tests need a running database and Playwright browsers:
   `pnpm exec playwright install chromium`, then `pnpm test:e2e`.
+- Camera capture cannot be exercised headlessly; the scan e2e covers the page and manual-search UI instead.
+
+## Features
+
+- Family library with invitation-based membership (Owner/Member).
+- Books, magazines, comics: full metadata, condition, shelf location, signed/read state, acquisitions, cover upload/auto-fetch.
+- Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
+- Authors with aliases and merge.
+- Catalogue search, filters, sort, pagination.
+- Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and provider chain (Cobiss → Open Library → Google Books for Bulgarian ISBNs; Open Library → Google Books otherwise).
+- Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
+- English and Bulgarian UI; system/light/dark theme.
 
 ## Project Structure
 
@@ -127,7 +140,14 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 - **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
 - **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, provider chain with Cobiss/Open Library/Google Books, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
 - **M6 — Analytics & Data:** done (statistics with catalogue filters, CSV export, owner-only JSON backup/restore).
-- **M7 — Release Prep:** next.
+- **M7 — Release Prep:** done (loading/error states, scan shortcut, validation tests, documentation).
+
+## Known Limitations
+
+- Cobiss lookup is best-effort HTML scraping; the chain falls back to Open Library/Google Books.
+- Batch scanning queues items for one-at-a-time review rather than bulk saving.
+- Backup covers database records only; image files stay in `IMAGES_DIR`.
+- Archived records are read-only; there is no restore-from-archive or undo.
 
 ## License
 

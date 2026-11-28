@@ -38,7 +38,9 @@
     "remove": "Remove",
     "none": "None",
     "optional": "optional",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "errorTitle": "Something went wrong",
+    "errorBody": "An unexpected error occurred. You can try again or navigate back."
   },
   "enums": {
     "mediaType": {
@@ -199,7 +201,8 @@
     "next": "Next",
     "page": "Page {page} of {pages}",
     "unknownAuthor": "Unknown author",
-    "shelf": "Shelf"
+    "shelf": "Shelf",
+    "scan": "Scan barcode"
   },
   "book": {
     "newTitle": "Add book",

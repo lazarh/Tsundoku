@@ -1,5 +1,5 @@
 import type { BookStatus, BookCondition, BookFormat, MediaType, Prisma } from "@prisma/client";
-import { BookOpen } from "lucide-react";
+import { BookOpen, ScanLine } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
@@ -201,12 +201,21 @@ export default async function CataloguePage({
             {t("results", { count: total })}
           </p>
         </div>
-        <Link
-          href="/catalogue/new"
-          className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-        >
-          {t("addBook")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/scan"
+            className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
+          >
+            <ScanLine className="h-4 w-4" />
+            {t("scan")}
+          </Link>
+          <Link
+            href="/catalogue/new"
+            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+          >
+            {t("addBook")}
+          </Link>
+        </div>
       </div>
 
       <form className="space-y-3 rounded-xl border border-border bg-card p-4">
