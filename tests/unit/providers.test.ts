@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { containsCyrillic } from "@/lib/providers";
+import { containsCyrillic, decodeHtmlBody } from "@/lib/providers";
 
 describe("containsCyrillic", () => {
   it("detects Cyrillic titles", () => {
@@ -12,5 +12,22 @@ describe("containsCyrillic", () => {
 
   it("ignores Latin text with diacritics", () => {
     expect(containsCyrillic("Café")).toBe(false);
+  });
+});
+
+describe("decodeHtmlBody", () => {
+  it("decodes windows-1251 pages", () => {
+    // "Времеубежище" encoded as windows-1251.
+    const bytes = Uint8Array.from([
+      0xc2, 0xf0, 0xe5, 0xec, 0xe5, 0xf3, 0xe1, 0xe5, 0xe6, 0xe8, 0xf9, 0xe5,
+    ]);
+    expect(decodeHtmlBody(bytes, "text/html; charset=windows-1251")).toBe(
+      "Времеубежище",
+    );
+  });
+
+  it("falls back to utf-8", () => {
+    const bytes = new TextEncoder().encode("Физика");
+    expect(decodeHtmlBody(bytes, "text/html")).toBe("Физика");
   });
 });

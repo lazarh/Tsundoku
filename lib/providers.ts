@@ -222,6 +222,27 @@ function decodeHtmlEntities(value: string): string {
 }
 
 /**
+ * Google Books pages may be served as windows-1251. Decode using the charset
+ * from the Content-Type header (or the document's meta charset).
+ */
+export function decodeHtmlBody(
+  buffer: Uint8Array,
+  contentType: string,
+): string {
+  const bytes = Buffer.from(buffer);
+  const head = bytes.subarray(0, 2048).toString("latin1");
+  const headerCharset = contentType.match(/charset=["']?([^\s;"']+)/i)?.[1];
+  const metaCharset = head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1];
+  const charset = (headerCharset ?? metaCharset ?? "utf-8").toLowerCase();
+
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch {
+    return bytes.toString("utf-8");
+  }
+}
+
+/**
  * The Google Books API returns a transliterated title for some Bulgarian
  * editions, but the localized volume page exposes the Cyrillic title in
  * `og:title`. Fetch it so we can search for the Cyrillic API record.
@@ -243,7 +264,10 @@ async function googleVolumeTitle(
     );
     if (!response.ok) return undefined;
 
-    const html = await response.text();
+    const html = decodeHtmlBody(
+      new Uint8Array(await response.arrayBuffer()),
+      response.headers.get("content-type") ?? "",
+    );
     const patterns = [
       /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i,
       /<meta[^>]+content=["']([^"']*)["'][^>]+property=["']og:title["']/i,
