@@ -44,3 +44,45 @@ test("create and edit a book through the UI", async ({ page }) => {
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(page.getByRole("link", { name: "Hyperion (Revised)" })).toBeVisible();
 });
+
+test("recent additions show uploaded covers", async ({ page }) => {
+  const stamp = Date.now();
+  const email = `recent-cover-${stamp}@example.com`;
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Cover Reader");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  await page.getByPlaceholder("Family name").fill(`Cover Family ${stamp}`);
+  await page.getByRole("button", { name: "Create family" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.goto("/catalogue/new");
+  await page.getByLabel("Title").fill("Covered Book");
+  await page.getByLabel("Author(s)").fill("Cover Author");
+
+  // 1×1 PNG, enough to exercise upload and serving.
+  await page.getByLabel("Cover").setInputFiles({
+    name: "cover.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await page.getByRole("button", { name: "Save book" }).click();
+  await expect(page).not.toHaveURL(/\/catalogue\/new$/);
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+
+  await page.goto("/home");
+  const cover = page.locator('img[src^="/api/images/"]').first();
+  await expect(cover).toBeVisible();
+  await expect
+    .poll(() =>
+      cover.evaluate((image) => (image as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+});
