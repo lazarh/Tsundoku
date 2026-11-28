@@ -52,6 +52,10 @@ export const auth = betterAuth({
   baseURL: appUrl,
   secret: process.env.AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+  // The e2e suite creates several accounts in quick succession; the default
+  // 3-per-10s auth rate limit would otherwise reject the later sign-ups.
+  rateLimit:
+    process.env.E2E_DISABLE_RATE_LIMIT === "1" ? { enabled: false } : undefined,
   emailAndPassword: {
     enabled: true,
   },

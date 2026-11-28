@@ -62,10 +62,14 @@ export function BookForm({
   locale,
   initial,
   collections,
+  listId,
+  defaultStatus,
 }: {
   locale: string;
   initial?: BookFormInitial;
   collections: CollectionOption[];
+  listId?: string;
+  defaultStatus?: string;
 }) {
   const t = useTranslations("book");
   const enums = useTranslations("enums");
@@ -90,6 +94,7 @@ export function BookForm({
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="locale" value={locale} />
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
+      {listId && <input type="hidden" name="listId" value={listId} />}
 
       <Section title={t("sections.identity")}>
         <div className="sm:col-span-2">
@@ -286,7 +291,7 @@ export function BookForm({
           <select
             id="status"
             name="status"
-            defaultValue={initial?.status ?? "CATALOGUE"}
+            defaultValue={initial?.status ?? defaultStatus ?? "CATALOGUE"}
             className={inputClass}
           >
             {STATUS_OPTIONS.map((option) => (

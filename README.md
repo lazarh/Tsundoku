@@ -122,7 +122,8 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 - **M1 — Foundation:** done (scaffold, schema, auth + families, shell, i18n, theming).
 - **M2 — Core Catalogue:** done (manual book CRUD with archive, authors + aliases + merge, collections, catalogue search/filter/sort).
 - **M3 — Series:** done (series CRUD, contiguous slots, drag-and-drop reordering, total management).
-- **M4 — Lists & Marketplace:** next.
+- **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
+- **M5 — Scanning & Metadata:** next.
 
 ## License
 

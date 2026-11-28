@@ -87,6 +87,15 @@ export async function saveBook(
 
   const locale = String(formData.get("locale") ?? "en");
   const id = optionalString(formData.get("id"));
+  const listId = optionalString(formData.get("listId"));
+
+  let wishlist: { id: string } | null = null;
+  if (listId) {
+    wishlist = await prisma.wishlistList.findFirst({
+      where: { id: listId, familyId },
+      select: { id: true },
+    });
+  }
 
   const parsed = bookSchema.safeParse({
     title: String(formData.get("title") ?? ""),
@@ -146,7 +155,7 @@ export async function saveBook(
     condition: data.condition,
     conditionNotes: data.conditionNotes,
     shelfLocation: data.shelfLocation,
-    status: data.status,
+    status: wishlist ? "WISHLIST" : data.status,
   };
 
   if (id) {
@@ -193,6 +202,15 @@ export async function saveBook(
       },
     },
   });
+
+  if (wishlist) {
+    await prisma.wishlistItem.createMany({
+      data: [{ listId: wishlist.id, bookId: created.id }],
+      skipDuplicates: true,
+    });
+    revalidatePath("/", "layout");
+    redirect(localePath(locale, `/to-acquire/${wishlist.id}`));
+  }
 
   revalidatePath("/", "layout");
   redirect(localePath(locale, `/catalogue/${created.id}`));
@@ -250,7 +268,10 @@ export async function archiveBook(formData: FormData): Promise<void> {
   ]);
 
   revalidatePath("/", "layout");
-  redirect(
-    localePath(String(formData.get("locale") ?? "en"), "/catalogue"),
-  );
+  const redirectTo = String(formData.get("redirectTo") ?? "/catalogue");
+  const safeTarget =
+    redirectTo.startsWith("/") && !redirectTo.startsWith("//")
+      ? redirectTo
+      : "/catalogue";
+  redirect(localePath(String(formData.get("locale") ?? "en"), safeTarget));
 }
