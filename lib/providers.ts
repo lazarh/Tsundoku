@@ -16,12 +16,23 @@ export type MetadataResult = {
 
 const FETCH_OPTIONS: RequestInit = {
   cache: "no-store",
-  signal: AbortSignal.timeout(8000),
   headers: {
     "User-Agent": "Tsundoku/0.1 (family library catalogue)",
     Accept: "application/json",
   },
 };
+
+const PROVIDER_TIMEOUT_MS = 8000;
+
+function providerFetch(url: string): Promise<Response> {
+  // A new signal per request: AbortSignal.timeout() is single-use, so creating
+  // it at module scope would abort every request once the first timeout
+  // elapsed (which made lookups work only right after a restart).
+  return fetch(url, {
+    ...FETCH_OPTIONS,
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
+}
 
 function googleKeyParam(): string {
   const key = process.env.GOOGLE_BOOKS_API_KEY?.trim();
@@ -64,11 +75,13 @@ type GoogleVolume = {
 
 async function googleBooks(query: string): Promise<MetadataResult[]> {
   try {
-    const response = await fetch(
+    const response = await providerFetch(
       `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=8${googleKeyParam()}`,
-      FETCH_OPTIONS,
     );
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[metadata] googlebooks responded ${response.status}`);
+      return [];
+    }
     const payload = (await response.json()) as { items?: GoogleVolume[] };
 
     return (payload.items ?? [])
@@ -92,18 +105,24 @@ async function googleBooks(query: string): Promise<MetadataResult[]> {
           "https:",
         ),
       }));
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[metadata] googlebooks failed:",
+      error instanceof Error ? error.message : error,
+    );
     return [];
   }
 }
 
 async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
   try {
-    const response = await fetch(
+    const response = await providerFetch(
       `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`,
-      FETCH_OPTIONS,
     );
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[metadata] openlibrary responded ${response.status}`);
+      return [];
+    }
     const payload = (await response.json()) as Record<
       string,
       {
@@ -132,18 +151,24 @@ async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
         coverUrl: entry.cover?.large ?? entry.cover?.medium,
       },
     ];
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[metadata] openlibrary failed:",
+      error instanceof Error ? error.message : error,
+    );
     return [];
   }
 }
 
 async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
   try {
-    const response = await fetch(
+    const response = await providerFetch(
       `https://openlibrary.org/search.json?title=${encodeURIComponent(query)}&limit=8&fields=title,author_name,first_publish_year,publisher,isbn,cover_i`,
-      FETCH_OPTIONS,
     );
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[metadata] openlibrary responded ${response.status}`);
+      return [];
+    }
     const payload = (await response.json()) as {
       docs?: {
         title?: string;
@@ -168,7 +193,11 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
           ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`
           : undefined,
       }));
-  } catch {
+  } catch (error) {
+    console.warn(
+      "[metadata] openlibrary failed:",
+      error instanceof Error ? error.message : error,
+    );
     return [];
   }
 }
