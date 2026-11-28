@@ -438,5 +438,48 @@
       "openlibrary": "Open Library",
       "googlebooks": "Google Books"
     }
+  },
+  "statistics": {
+    "title": "Statistics",
+    "total": "{count} books",
+    "status": "Status",
+    "language": "Language",
+    "mediaType": "Media type",
+    "format": "Format",
+    "condition": "Condition",
+    "yearFrom": "Year from",
+    "yearTo": "Year to",
+    "apply": "Apply",
+    "reset": "Reset",
+    "empty": "No data for these filters.",
+    "byStatus": "By status",
+    "byYear": "By publication year",
+    "byAuthor": "By author",
+    "byLanguage": "By language",
+    "byPublisher": "By publisher"
+  },
+  "export": {
+    "title": "Export",
+    "description": "Download the whole library as a single CSV file (UTF-8).",
+    "count": "{count} books will be exported",
+    "download": "Download CSV",
+    "note": "One row per book; all Book fields plus comma-joined authors, collections, and series. Cover images are not included.",
+    "backToCatalogue": "Back to catalogue"
+  },
+  "backup": {
+    "title": "Backup/Restore",
+    "description": "Create a JSON backup of the family library or restore a previous one.",
+    "ownerOnly": "Only the family owner can create or restore backups.",
+    "downloadTitle": "Backup",
+    "downloadDescription": "Downloads a JSON snapshot of books, authors, collections, series, wishlists, and archived records.",
+    "download": "Download backup",
+    "imagesNote": "Cover and gallery image files are not included in the backup; they remain in the server image directory.",
+    "restoreTitle": "Restore",
+    "restoreDescription": "Upload a backup created by this app. The current family library will be replaced.",
+    "restoreWarning": "Restoring deletes the current books, authors, collections, series, wishlists, and archived records for this family.",
+    "restoreConfirm": "Replace the current library with this backup? This cannot be undone.",
+    "restore": "Restore backup",
+    "restored": "Backup restored successfully.",
+    "error": "The backup could not be restored. Check that the file is a Tsundoku backup."
   }
 }

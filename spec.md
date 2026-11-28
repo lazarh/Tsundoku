@@ -278,8 +278,8 @@ The `Condition` dropdown shows the following descriptions verbatim:
 
 ## 11. Backup & Restore
 
-* **Backup:** Server generates a `pg_dump` SQL file of the database and downloads it to the user. Owner role only.
-* **Restore:** Owner uploads a dump file. The server validates it (must be a PostgreSQL dump containing the Tsundoku schema), restores it in a transaction, and restarts the application. Requires a confirmation dialog; refuses with a clear message on invalid files.
+* **Backup:** The server generates a JSON snapshot of the family library (books, authors, collections, series, wishlists, and archived records) and downloads it. Owner role only. Cover and gallery image files are not included; they remain in the server image directory.
+* **Restore:** The Owner uploads a backup JSON file. The server validates it, replaces that family's library data in a single transaction, and refreshes the app. Requires a confirmation dialog; invalid or foreign backup files are rejected with a clear message.
 
 ---
 

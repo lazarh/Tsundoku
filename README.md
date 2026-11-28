@@ -126,7 +126,8 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 - **M3 — Series:** done (series CRUD, contiguous slots, drag-and-drop reordering, total management).
 - **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
 - **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, provider chain with Cobiss/Open Library/Google Books, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
-- **M6 — Analytics & Data:** next.
+- **M6 — Analytics & Data:** done (statistics with catalogue filters, CSV export, owner-only JSON backup/restore).
+- **M7 — Release Prep:** next.
 
 ## License
 
