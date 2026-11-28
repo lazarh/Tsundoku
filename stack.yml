@@ -9,8 +9,9 @@ version: "3.9"
 #
 # The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must
 # exist (deploy.sh creates them once). The app and database are pinned by
-# hostname because the Postgres volume and image architecture are node-local;
-# override DB_NODE/APP_NODE when deploying elsewhere.
+# Swarm node hostname — use a value from `docker node ls` (e.g. `dev`), NOT a
+# DNS name like `dev.house.local`; a mismatch leaves Postgres Pending with
+# "no suitable node". Override DB_NODE/APP_NODE when deploying elsewhere.
 
 networks:
   default:

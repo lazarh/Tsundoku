@@ -44,6 +44,20 @@ if [ "$SWARM_STATE" != "active" ] ||
   exit 1
 fi
 
+# Placement constraints use the Swarm node hostname from `docker node ls`
+# (e.g. `dev`), NOT a DNS name like `dev.house.local`. A mismatch leaves the
+# Postgres task Pending with "no suitable node".
+for role_node in "DB_NODE:$DB_NODE" "APP_NODE:$APP_NODE"; do
+  role="${role_node%%:*}"
+  node="${role_node#*:}"
+  if ! docker node ls --format '{{.Hostname}}' | grep -qx "$node"; then
+    echo "$role='$node' is not a Swarm node hostname." >&2
+    echo "Use a value from: docker node ls" >&2
+    docker node ls --format '    {{.Hostname}}' >&2
+    exit 1
+  fi
+done
+
 ensure_secret() {
   local name="$1" value="$2"
   if docker secret inspect "$name" >/dev/null 2>&1; then

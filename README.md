@@ -86,6 +86,7 @@ The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app con
    - `PUBLIC_URL=https://tsundoku.lazarh.work`
    - `GOOGLE_BOOKS_API_KEY=<key>`
    - optionally `APP_PORT`, `DB_NODE`, `APP_NODE`, `APP_IMAGE`
+   - `DB_NODE`/`APP_NODE` must be **Swarm node hostnames** from `docker node ls` (e.g. `dev`), not DNS names like `dev.house.local` — a mismatch leaves Postgres Pending.
 3. The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must exist (deploy once with `./deploy.sh`, or create them with `docker secret create`).
 4. To ship code changes: run `BUILD_ONLY=1 ./deploy.sh` (or a CI build) to push a new `:latest` image, then use Portainer's **Re-pull image and redeploy**.
 
