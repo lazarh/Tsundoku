@@ -1,0 +1,256 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { getFamilyContext } from "@/lib/family";
+import { localePath, parseDateValue, parsePriceToMinor } from "@/lib/format";
+import {
+  CONDITION_VALUES,
+  FORMAT_VALUES,
+  MEDIA_TYPE_VALUES,
+  STATUS_VALUES,
+} from "@/lib/options";
+import { archiveSchema, bookSchema } from "@/lib/validation";
+
+export type BookActionState = { error?: string };
+
+function optionalString(value: FormDataEntryValue | null): string | undefined {
+  const text = String(value ?? "").trim();
+  return text || undefined;
+}
+
+function optionalInt(value: FormDataEntryValue | null): number | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : Number.NaN;
+}
+
+function triState(value: FormDataEntryValue | null): boolean | null {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  return text === "true";
+}
+
+function enumValue<T extends readonly string[]>(
+  value: FormDataEntryValue | null,
+  values: T,
+): T[number] | null {
+  const text = String(value ?? "").trim();
+  return (values as readonly string[]).includes(text) ? (text as T[number]) : null;
+}
+
+function parseAuthorNames(value: FormDataEntryValue | null): string[] {
+  const names = String(value ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean);
+
+  const seen = new Set<string>();
+  return names.filter((name) => {
+    const key = name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+async function resolveAuthors(familyId: string, names: string[]) {
+  const ids: string[] = [];
+
+  for (const name of names) {
+    let author = await prisma.author.findFirst({
+      where: { familyId, name: { equals: name, mode: "insensitive" } },
+      select: { id: true },
+    });
+
+    if (!author) {
+      author = await prisma.author.create({
+        data: { familyId, name },
+        select: { id: true },
+      });
+    }
+
+    if (!ids.includes(author.id)) ids.push(author.id);
+  }
+
+  return ids;
+}
+
+export async function saveBook(
+  _previous: BookActionState,
+  formData: FormData,
+): Promise<BookActionState> {
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return { error: "session" };
+
+  const locale = String(formData.get("locale") ?? "en");
+  const id = optionalString(formData.get("id"));
+
+  const parsed = bookSchema.safeParse({
+    title: String(formData.get("title") ?? ""),
+    mediaType: enumValue(formData.get("mediaType"), MEDIA_TYPE_VALUES) ?? "BOOK",
+    edition: optionalString(formData.get("edition")),
+    isbn: optionalString(formData.get("isbn")),
+    issn: optionalString(formData.get("issn")),
+    publicationYear: optionalInt(formData.get("publicationYear")),
+    numPages: optionalInt(formData.get("numPages")),
+    format: enumValue(formData.get("format"), FORMAT_VALUES),
+    publisher: optionalString(formData.get("publisher")),
+    languageCode: String(formData.get("languageCode") ?? ""),
+    languageOther: optionalString(formData.get("languageOther")),
+    acquisitionDate: parseDateValue(formData.get("acquisitionDate")),
+    acquisitionPriceMinor: parsePriceToMinor(formData.get("acquisitionPrice")),
+    readStatus: triState(formData.get("readStatus")),
+    signed: triState(formData.get("signed")),
+    condition: enumValue(formData.get("condition"), CONDITION_VALUES),
+    conditionNotes: optionalString(formData.get("conditionNotes")),
+    shelfLocation: optionalString(formData.get("shelfLocation")),
+    status: enumValue(formData.get("status"), STATUS_VALUES) ?? "CATALOGUE",
+    authorNames: parseAuthorNames(formData.get("authors")),
+    collectionIds: formData.getAll("collectionIds").map(String),
+  });
+
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === "authorNames") return { error: "authors" };
+    if (field === "languageCode") return { error: "language" };
+    return { error: "invalid" };
+  }
+
+  const data = parsed.data;
+  const authorIds = await resolveAuthors(familyId, data.authorNames);
+
+  const collections = await prisma.collection.findMany({
+    where: { familyId, id: { in: data.collectionIds } },
+    select: { id: true },
+  });
+
+  const scalars = {
+    title: data.title,
+    mediaType: data.mediaType,
+    edition: data.edition,
+    isbn: data.isbn,
+    issn: data.issn,
+    publicationYear: data.publicationYear,
+    numPages: data.numPages,
+    format: data.format,
+    publisher: data.publisher,
+    languageCode: data.languageCode,
+    languageOther: data.languageOther,
+    acquisitionDate: data.acquisitionDate,
+    acquisitionPriceMinor: data.acquisitionPriceMinor,
+    readStatus: data.readStatus,
+    signed: data.signed,
+    condition: data.condition,
+    conditionNotes: data.conditionNotes,
+    shelfLocation: data.shelfLocation,
+    status: data.status,
+  };
+
+  if (id) {
+    const existing = await prisma.book.findFirst({
+      where: { id, familyId },
+      select: { id: true },
+    });
+
+    if (!existing) return { error: "notfound" };
+
+    await prisma.book.update({
+      where: { id },
+      data: {
+        ...scalars,
+        authors: {
+          deleteMany: {},
+          create: authorIds.map((authorId) => ({ authorId })),
+        },
+        collections: {
+          deleteMany: {},
+          create: collections.map((collection) => ({
+            collectionId: collection.id,
+          })),
+        },
+      },
+    });
+
+    revalidatePath("/", "layout");
+    redirect(localePath(locale, `/catalogue/${id}`));
+  }
+
+  const created = await prisma.book.create({
+    data: {
+      ...scalars,
+      familyId,
+      createdById: session.user.id,
+      authors: {
+        create: authorIds.map((authorId) => ({ authorId })),
+      },
+      collections: {
+        create: collections.map((collection) => ({
+          collectionId: collection.id,
+        })),
+      },
+    },
+  });
+
+  revalidatePath("/", "layout");
+  redirect(localePath(locale, `/catalogue/${created.id}`));
+}
+
+export async function archiveBook(formData: FormData): Promise<void> {
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return;
+
+  const parsed = archiveSchema.safeParse({
+    id: String(formData.get("id") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+  });
+
+  if (!parsed.success) return;
+
+  const book = await prisma.book.findFirst({
+    where: { id: parsed.data.id, familyId },
+  });
+
+  if (!book) return;
+
+  await prisma.$transaction([
+    prisma.archivedBook.create({
+      data: {
+        familyId,
+        reason: parsed.data.reason,
+        archivedById: session.user.id,
+        originalBookId: book.id,
+        title: book.title,
+        mediaType: book.mediaType,
+        edition: book.edition,
+        isbn: book.isbn,
+        issn: book.issn,
+        publicationYear: book.publicationYear,
+        numPages: book.numPages,
+        format: book.format,
+        publisher: book.publisher,
+        languageCode: book.languageCode,
+        languageOther: book.languageOther,
+        acquisitionDate: book.acquisitionDate,
+        acquisitionPriceMinor: book.acquisitionPriceMinor,
+        readStatus: book.readStatus,
+        signed: book.signed,
+        condition: book.condition,
+        conditionNotes: book.conditionNotes,
+        shelfLocation: book.shelfLocation,
+        coverPath: book.coverPath,
+        status: book.status,
+        createdById: book.createdById,
+        createdAt: book.createdAt,
+      },
+    }),
+    prisma.book.delete({ where: { id: book.id } }),
+  ]);
+
+  revalidatePath("/", "layout");
+  redirect(
+    localePath(String(formData.get("locale") ?? "en"), "/catalogue"),
+  );
+}

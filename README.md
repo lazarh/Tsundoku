@@ -120,7 +120,8 @@ Brings up PostgreSQL, runs `prisma migrate deploy` in a one-shot `migrate` servi
 ## Milestone Status
 
 - **M1 — Foundation:** done (scaffold, schema, auth + families, shell, i18n, theming).
-- **M2 — Core Catalogue:** next.
+- **M2 — Core Catalogue:** done (manual book CRUD with archive, authors + aliases + merge, collections, catalogue search/filter/sort).
+- **M3 — Series:** next.
 
 ## License
 

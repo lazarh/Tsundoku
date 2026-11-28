@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+
+test("create and edit a book through the UI", async ({ page }) => {
+  const stamp = Date.now();
+  const email = `catalogue-${stamp}@example.com`;
+
+  // Register and create a family.
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Test Reader");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  await page.getByPlaceholder("Family name").fill(`Test Family ${stamp}`);
+  await page.getByRole("button", { name: "Create family" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  // Add a book through the manual form.
+  await page.getByRole("link", { name: "Catalogue", exact: true }).click();
+  await expect(page).toHaveURL(/\/catalogue$/);
+  await page.getByRole("link", { name: "Add book" }).click();
+  await expect(page).toHaveURL(/\/catalogue\/new$/);
+
+  await page.getByLabel("Title").fill("Hyperion");
+  await page.getByLabel("Author(s)").fill("Dan Simmons");
+  await page.getByRole("button", { name: "Save book" }).click();
+
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name: "Hyperion" })).toBeVisible();
+
+  // Edit the title.
+  await page.getByRole("link", { name: "Edit" }).click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByLabel("Title").fill("Hyperion (Revised)");
+  await page.getByRole("button", { name: "Save book" }).click();
+
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  await expect(
+    page.getByRole("heading", { name: "Hyperion (Revised)" }),
+  ).toBeVisible();
+
+  // It appears in the catalogue list.
+  await page.getByRole("link", { name: "Catalogue", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Hyperion (Revised)" })).toBeVisible();
+});
