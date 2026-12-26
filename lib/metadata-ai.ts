@@ -7,7 +7,7 @@ import type { MetadataResult } from "@/lib/providers";
 const SERPER_ENDPOINT = "https://google.serper.dev";
 const PROVIDER_TIMEOUT_MS = 12_000;
 const AI_TIMEOUT_MS = 25_000;
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const CACHE_PREFIX = "serper";
 
 type SerperOrganic = { title?: string; link?: string; snippet?: string };
@@ -127,13 +127,20 @@ function buildPrompt(
 App locale: ${locale ?? "en"}
 
 Extract one book's metadata and reply with JSON only:
-{"title": string, "authors": string[], "publisher": string, "publicationYear": number, "languageCode": string, "numPages": number, "coverUrl": string}
+{"title": string, "subtitle": string|null, "authors": string[], "publisher": string, "placeOfPublication": string|null, "publicationYear": number, "languageCode": string, "numPages": number, "dimensions": string|null, "genre": string|null, "notes": string|null, "listPriceMinor": number|null, "coverUrl": string}
 
 Rules:
-- Every field is mandatory. Never return null, an empty string, an empty array, or omit a key.
+- Core fields (title, authors, publisher, publicationYear, languageCode, numPages, coverUrl) are mandatory. Never return null, an empty string, an empty array, or omit a core key.
 - Prefer exact values from the search results. Use the title and author names in the book's original script. For Bulgarian books, use Cyrillic when the app locale is "bg"; otherwise use the Latin/English form if the sources provide one.
-- If the search results do not state the publisher, publication year, page count, or language, use your bibliographic knowledge of this exact book to provide your best concrete estimate. Never leave a field blank or empty.
+- If the search results do not state the publisher, publication year, page count, or language, use your bibliographic knowledge of this exact book to provide your best concrete estimate. Never leave a core field blank or empty.
+- title is the main title only; put a subtitle after a colon or dash into "subtitle" instead of merging it into title (null if there is no subtitle).
 - languageCode must be an ISO 639-1 code (e.g. "bg", "en").
+- Fill the extra catalogue fields (subtitle, placeOfPublication, dimensions, genre, notes, listPriceMinor) when the search results or a Cobiss/publisher/library record state or clearly imply them; otherwise return null for that extra field. Do not invent dimensions, prices, or notes.
+- placeOfPublication is the city from the imprint (e.g. "София" from "София : Потайниче, 2024").
+- dimensions is the physical size from the description, e.g. "21 см" (from "232 с. ; 21 см").
+- genre is the content type / literary genre when stated (e.g. "роман" from a Cobiss "Вид на материала" or content type row).
+- notes holds catalogue record notes (e.g. "Кн. 2 от поредицата ..."), not condition notes.
+- listPriceMinor is the printed/list price in minor units (e.g. "16 лв." -> 1600), not what the user paid.
 - coverUrl must be exactly one of the image URLs listed below. When image candidates are listed, always pick the most appropriate front cover. If none are listed, set coverUrl to null.
 - Prefer the matching ISBN/edition; ignore unrelated books.
 
@@ -294,11 +301,17 @@ function toResult(ai: AiMetadata, isbn?: string): MetadataResult {
   return {
     source: "serper",
     title: ai.title,
+    subtitle: ai.subtitle,
     authors: ai.authors,
     publisher: ai.publisher,
+    placeOfPublication: ai.placeOfPublication,
     publicationYear: ai.publicationYear,
     languageCode: ai.languageCode,
     numPages: ai.numPages,
+    dimensions: ai.dimensions,
+    genre: ai.genre,
+    notes: ai.notes,
+    listPriceMinor: ai.listPriceMinor,
     coverUrl: ai.coverUrl,
     isbn,
   };

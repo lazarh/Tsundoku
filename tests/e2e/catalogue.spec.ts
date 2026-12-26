@@ -22,23 +22,37 @@ test("create and edit a book through the UI", async ({ page }) => {
   await page.getByRole("link", { name: "Add book" }).click();
   await expect(page).toHaveURL(/\/catalogue\/new$/);
 
-  await page.getByLabel("Title").fill("Hyperion");
+  await page.getByLabel(/^Title/).fill("Hyperion");
+  await page.getByLabel(/^Subtitle/).fill("A Novel");
   await page.getByLabel("Author(s)").fill("Dan Simmons");
+  await page.getByLabel(/^Place of publication/).fill("New York");
+  await page.getByLabel(/^Dimensions/).fill("21 cm");
+  await page.getByLabel(/^Genre/).fill("Science fiction");
+  await page.getByLabel(/^Notes/).fill("Book one");
+  await page.getByLabel(/^List price/).fill("16.00");
   await page.getByRole("button", { name: "Save book" }).click();
 
   await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { name: "Hyperion" })).toBeVisible();
+  await expect(page.getByText("A Novel")).toBeVisible();
+  await expect(page.getByText("New York")).toBeVisible();
+  await expect(page.getByText("21 cm")).toBeVisible();
+  await expect(page.getByText("Science fiction")).toBeVisible();
+  await expect(page.getByText("Book one")).toBeVisible();
+  await expect(page.getByText("16.00", { exact: true })).toBeVisible();
 
-  // Edit the title.
+  // Edit the title; the extra catalogue fields stay intact.
   await page.getByRole("link", { name: "Edit" }).click();
   await expect(page).toHaveURL(/\/edit$/);
-  await page.getByLabel("Title").fill("Hyperion (Revised)");
+  await page.getByLabel(/^Title/).fill("Hyperion (Revised)");
   await page.getByRole("button", { name: "Save book" }).click();
 
   await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
   await expect(
     page.getByRole("heading", { name: "Hyperion (Revised)" }),
   ).toBeVisible();
+  await expect(page.getByText("A Novel")).toBeVisible();
+  await expect(page.getByText("16.00", { exact: true })).toBeVisible();
 
   // It appears in the catalogue list.
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
@@ -61,7 +75,7 @@ test("recent additions show uploaded covers", async ({ page }) => {
   await expect(page).toHaveURL(/\/home$/);
 
   await page.goto("/catalogue/new");
-  await page.getByLabel("Title").fill("Covered Book");
+  await page.getByLabel(/^Title/).fill("Covered Book");
   await page.getByLabel("Author(s)").fill("Cover Author");
 
   // 1×1 PNG, enough to exercise upload and serving.

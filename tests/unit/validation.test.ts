@@ -15,6 +15,7 @@ const baseBook = {
   languageOther: undefined,
   acquisitionDate: null,
   acquisitionPriceMinor: 2500,
+  listPriceMinor: 2500,
   readStatus: null,
   signed: null,
   condition: "GOOD" as const,

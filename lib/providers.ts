@@ -6,12 +6,18 @@ export type MetadataSource = "openlibrary" | "googlebooks" | "serper";
 export type MetadataResult = {
   source: MetadataSource;
   title: string;
+  subtitle?: string;
   authors: string[];
   publisher?: string;
+  placeOfPublication?: string;
   publicationYear?: number;
   isbn?: string;
   languageCode?: string;
   numPages?: number;
+  dimensions?: string;
+  genre?: string;
+  notes?: string;
+  listPriceMinor?: number;
   coverUrl?: string;
 };
 
@@ -93,9 +99,8 @@ async function googleBooks(query: string, maxResults = 8): Promise<MetadataResul
         const info = item.volumeInfo!;
         return {
           source: "googlebooks" as const,
-          title: clean(
-            info.subtitle ? `${info.title}: ${info.subtitle}` : info.title,
-          )!,
+          title: clean(info.title)!,
+          subtitle: clean(info.subtitle),
           authors: info.authors ?? [],
           publisher: clean(info.publisher),
           publicationYear: parseYear(info.publishedDate),
@@ -131,8 +136,10 @@ async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
       string,
       {
         title?: string;
+        subtitle?: string;
         authors?: { name?: string }[];
         publishers?: { name?: string }[];
+        publish_places?: { name?: string }[];
         publish_date?: string;
         number_of_pages?: number;
         cover?: { medium?: string; large?: string };
@@ -145,10 +152,12 @@ async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
       {
         source: "openlibrary",
         title: entry.title,
+        subtitle: clean(entry.subtitle),
         authors: (entry.authors ?? [])
           .map((author) => clean(author.name))
           .filter((name): name is string => Boolean(name)),
         publisher: clean(entry.publishers?.[0]?.name),
+        placeOfPublication: clean(entry.publish_places?.[0]?.name),
         publicationYear: parseYear(entry.publish_date),
         isbn,
         numPages: entry.number_of_pages,
@@ -167,7 +176,7 @@ async function openLibraryByIsbn(isbn: string): Promise<MetadataResult[]> {
 async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
   try {
     const response = await providerFetch(
-      `https://openlibrary.org/search.json?title=${encodeURIComponent(query)}&limit=8&fields=title,author_name,first_publish_year,publisher,isbn,cover_i`,
+      `https://openlibrary.org/search.json?title=${encodeURIComponent(query)}&limit=8&fields=title,subtitle,author_name,first_publish_year,publisher,isbn,cover_i`,
     );
     if (!response.ok) {
       console.warn(`[metadata] openlibrary responded ${response.status}`);
@@ -176,6 +185,7 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
     const payload = (await response.json()) as {
       docs?: {
         title?: string;
+        subtitle?: string;
         author_name?: string[];
         first_publish_year?: number;
         publisher?: string[];
@@ -189,6 +199,7 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
       .map((doc) => ({
         source: "openlibrary" as const,
         title: doc.title!,
+        subtitle: clean(doc.subtitle),
         authors: doc.author_name ?? [],
         publisher: clean(doc.publisher?.[0]),
         publicationYear: doc.first_publish_year,

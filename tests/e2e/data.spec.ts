@@ -17,7 +17,7 @@ test("statistics, CSV export, and JSON backup", async ({ page }) => {
 
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await page.getByRole("link", { name: "Add book" }).click();
-  await page.getByLabel("Title").fill("Dune");
+  await page.getByLabel(/^Title/).fill("Dune");
   await page.getByLabel("Author(s)").fill("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
   await expect(page.getByRole("heading", { name: "Dune" })).toBeVisible();

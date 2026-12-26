@@ -30,7 +30,7 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
   await page.getByRole("link", { name: "Add new book" }).click();
   await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+\/new$/);
 
-  await page.getByLabel("Title").fill("Dune Messiah");
+  await page.getByLabel(/^Title/).fill("Dune Messiah");
   await page.getByLabel("Author(s)").fill("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
 
@@ -58,7 +58,7 @@ test("sell listing can be archived as sold", async ({ page }) => {
   await page.getByRole("link", { name: "Add listing" }).click();
   await expect(page).toHaveURL(/\/to-sell\/new$/);
 
-  await page.getByLabel("Title").fill("Used Dune");
+  await page.getByLabel(/^Title/).fill("Used Dune");
   await page.getByLabel("Author(s)").fill("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
   await expect(page.getByRole("heading", { name: "Used Dune" })).toBeVisible();

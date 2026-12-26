@@ -16,18 +16,24 @@ import { localePath } from "@/lib/format";
 type BackupBook = {
   id: string;
   title: string;
+  subtitle: string | null;
   mediaType: MediaType;
   edition: string | null;
   isbn: string | null;
   issn: string | null;
   publicationYear: number | null;
   numPages: number | null;
+  dimensions: string | null;
   format: BookFormat | null;
   publisher: string | null;
+  placeOfPublication: string | null;
+  genre: string | null;
   languageCode: string;
   languageOther: string | null;
+  notes: string | null;
   acquisitionDate: string | null;
   acquisitionPriceMinor: number | null;
+  listPriceMinor: number | null;
   readStatus: boolean | null;
   signed: boolean | null;
   condition: BookCondition | null;
@@ -65,18 +71,24 @@ type BackupPayload = {
     archivedAt: string;
     originalBookId: string;
     title: string;
+    subtitle: string | null;
     mediaType: MediaType;
     edition: string | null;
     isbn: string | null;
     issn: string | null;
     publicationYear: number | null;
     numPages: number | null;
+    dimensions: string | null;
     format: BookFormat | null;
     publisher: string | null;
+    placeOfPublication: string | null;
+    genre: string | null;
     languageCode: string;
     languageOther: string | null;
+    notes: string | null;
     acquisitionDate: string | null;
     acquisitionPriceMinor: number | null;
+    listPriceMinor: number | null;
     readStatus: boolean | null;
     signed: boolean | null;
     condition: BookCondition | null;
@@ -172,18 +184,24 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             familyId,
             createdById: session.user.id,
             title: book.title,
+            subtitle: book.subtitle ?? null,
             mediaType: book.mediaType,
             edition: book.edition,
             isbn: book.isbn,
             issn: book.issn,
             publicationYear: book.publicationYear,
             numPages: book.numPages,
+            dimensions: book.dimensions ?? null,
             format: book.format,
             publisher: book.publisher,
+            placeOfPublication: book.placeOfPublication ?? null,
+            genre: book.genre ?? null,
             languageCode: book.languageCode,
             languageOther: book.languageOther,
+            notes: book.notes ?? null,
             acquisitionDate: toDate(book.acquisitionDate),
             acquisitionPriceMinor: book.acquisitionPriceMinor,
+            listPriceMinor: book.listPriceMinor ?? null,
             readStatus: book.readStatus,
             signed: book.signed,
             condition: book.condition,
@@ -252,18 +270,24 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             archivedAt: toDate(archived.archivedAt) ?? new Date(),
             originalBookId: archived.originalBookId,
             title: archived.title,
+            subtitle: archived.subtitle ?? null,
             mediaType: archived.mediaType,
             edition: archived.edition,
             isbn: archived.isbn,
             issn: archived.issn,
             publicationYear: archived.publicationYear,
             numPages: archived.numPages,
+            dimensions: archived.dimensions ?? null,
             format: archived.format,
             publisher: archived.publisher,
+            placeOfPublication: archived.placeOfPublication ?? null,
+            genre: archived.genre ?? null,
             languageCode: archived.languageCode,
             languageOther: archived.languageOther,
+            notes: archived.notes ?? null,
             acquisitionDate: toDate(archived.acquisitionDate),
             acquisitionPriceMinor: archived.acquisitionPriceMinor,
+            listPriceMinor: archived.listPriceMinor ?? null,
             readStatus: archived.readStatus,
             signed: archived.signed,
             condition: archived.condition,

@@ -96,6 +96,11 @@ export default async function BookDetailPage({
             <h1 className="mt-1 text-2xl font-semibold tracking-tight">
               {book.title}
             </h1>
+            {book.subtitle && (
+              <p className="mt-0.5 text-lg font-medium text-muted-foreground">
+                {book.subtitle}
+              </p>
+            )}
             <p className="mt-1 text-sm text-muted-foreground">
               {book.authors
                 .map((entry) => entry.author.name)
@@ -131,6 +136,7 @@ export default async function BookDetailPage({
             value={book.publicationYear}
           />
           <Field label={t("fields.numPages")} value={book.numPages} />
+          <Field label={t("fields.dimensions")} value={book.dimensions} />
           <Field
             label={t("fields.format")}
             value={
@@ -139,7 +145,15 @@ export default async function BookDetailPage({
                 : null
             }
           />
+          <Field
+            label={t("fields.genre")}
+            value={book.genre}
+          />
           <Field label={t("fields.publisher")} value={book.publisher} />
+          <Field
+            label={t("fields.placeOfPublication")}
+            value={book.placeOfPublication}
+          />
           <Field
             label={t("fields.language")}
             value={
@@ -157,6 +171,14 @@ export default async function BookDetailPage({
             value={
               book.acquisitionPriceMinor !== null
                 ? formatPriceMinor(book.acquisitionPriceMinor)
+                : null
+            }
+          />
+          <Field
+            label={t("fields.listPrice")}
+            value={
+              book.listPriceMinor !== null
+                ? formatPriceMinor(book.listPriceMinor)
                 : null
             }
           />
@@ -189,6 +211,10 @@ export default async function BookDetailPage({
           <Field
             label={t("fields.conditionNotes")}
             value={book.conditionNotes}
+          />
+          <Field
+            label={t("fields.notes")}
+            value={book.notes}
           />
           <Field
             label={t("createdAt")}

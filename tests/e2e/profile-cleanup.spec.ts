@@ -19,7 +19,7 @@ test("family owner can clean up all books after confirming", async ({
 
   await page.goto("/catalogue/new");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Title").fill("Book To Delete");
+  await page.getByLabel(/^Title/).fill("Book To Delete");
   await page.getByLabel("Author(s)").fill("Cleanup Author");
   await page.getByRole("button", { name: "Save book" }).click();
   await expect(page).not.toHaveURL(/\/catalogue\/new$/, { timeout: 15_000 });

@@ -7,12 +7,18 @@ const candidates = new Set([
 ]);
 
 const validExtraction = {
-  title: "Градинарят и смъртта",
-  authors: ["Георги Господинов"],
-  publisher: "Жанет 45",
+  title: "Смъртоносна събота",
+  subtitle: "криминален роман",
+  authors: ["Димитър Петров Цолов"],
+  publisher: "Потайниче",
+  placeOfPublication: "София",
   publicationYear: 2024,
   languageCode: "BG",
-  numPages: 200,
+  numPages: 232,
+  dimensions: "21 см",
+  genre: "роман",
+  notes: "Кн. 2 от поредицата Инспектор Даниел Целов",
+  listPriceMinor: 1600,
   coverUrl: "https://cdn.example.com/cover.jpg",
 };
 
@@ -21,14 +27,35 @@ describe("sanitizeAiMetadata", () => {
     const result = sanitizeAiMetadata(validExtraction, { candidates });
 
     expect(result).toEqual({
-      title: "Градинарят и смъртта",
-      authors: ["Георги Господинов"],
-      publisher: "Жанет 45",
+      title: "Смъртоносна събота",
+      subtitle: "криминален роман",
+      authors: ["Димитър Петров Цолов"],
+      publisher: "Потайниче",
+      placeOfPublication: "София",
       publicationYear: 2024,
       languageCode: "bg",
-      numPages: 200,
+      numPages: 232,
+      dimensions: "21 см",
+      genre: "роман",
+      notes: "Кн. 2 от поредицата Инспектор Даниел Целов",
+      listPriceMinor: 1600,
       coverUrl: "https://cdn.example.com/cover.jpg",
     });
+  });
+
+  it("drops invalid extra catalogue fields instead of rejecting the book", () => {
+    const result = sanitizeAiMetadata(
+      {
+        ...validExtraction,
+        listPriceMinor: -5,
+        subtitle: "x".repeat(400),
+      },
+      { candidates },
+    );
+
+    expect(result?.title).toBe("Смъртоносна събота");
+    expect(result?.subtitle).toBeUndefined();
+    expect(result?.listPriceMinor).toBeUndefined();
   });
 
   it("rejects an extraction without a title", () => {

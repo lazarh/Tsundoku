@@ -15,18 +15,24 @@ import {
 export type BookFormInitial = {
   id?: string;
   title?: string;
+  subtitle?: string;
   mediaType?: string;
   edition?: string;
   isbn?: string;
   issn?: string;
   publicationYear?: number | null;
   numPages?: number | null;
+  dimensions?: string;
   format?: string | null;
   publisher?: string;
+  placeOfPublication?: string;
+  genre?: string;
   languageCode?: string;
   languageOther?: string;
+  notes?: string;
   acquisitionDate?: string | null;
   acquisitionPriceMinor?: number | null;
+  listPriceMinor?: number | null;
   readStatus?: boolean | null;
   signed?: boolean | null;
   condition?: string | null;
@@ -128,6 +134,19 @@ export function BookForm({
           />
         </div>
 
+        <div className="sm:col-span-2">
+          <label htmlFor="subtitle" className={labelClass}>
+            {t("fields.subtitle")}
+          </label>
+          <input
+            id="subtitle"
+            name="subtitle"
+            maxLength={300}
+            defaultValue={initial?.subtitle ?? ""}
+            className={inputClass}
+          />
+        </div>
+
         <div>
           <label htmlFor="mediaType" className={labelClass}>
             {t("fields.mediaType")}
@@ -218,6 +237,19 @@ export function BookForm({
         </div>
 
         <div>
+          <label htmlFor="placeOfPublication" className={labelClass}>
+            {t("fields.placeOfPublication")}
+          </label>
+          <input
+            id="placeOfPublication"
+            name="placeOfPublication"
+            maxLength={200}
+            defaultValue={initial?.placeOfPublication ?? ""}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
           <label htmlFor="languageCode" className={labelClass}>
             {t("fields.language")} *
           </label>
@@ -278,6 +310,32 @@ export function BookForm({
           />
         </div>
 
+        <div>
+          <label htmlFor="dimensions" className={labelClass}>
+            {t("fields.dimensions")}
+          </label>
+          <input
+            id="dimensions"
+            name="dimensions"
+            maxLength={100}
+            defaultValue={initial?.dimensions ?? ""}
+            className={inputClass}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="genre" className={labelClass}>
+            {t("fields.genre")}
+          </label>
+          <input
+            id="genre"
+            name="genre"
+            maxLength={120}
+            defaultValue={initial?.genre ?? ""}
+            className={inputClass}
+          />
+        </div>
+
         {mediaType === "BOOK" && (
           <div>
             <label htmlFor="format" className={labelClass}>
@@ -298,6 +356,23 @@ export function BookForm({
             </select>
           </div>
         )}
+
+        <div className="sm:col-span-2">
+          <label htmlFor="notes" className={labelClass}>
+            {t("fields.notes")}
+          </label>
+          <textarea
+            id="notes"
+            name="notes"
+            rows={3}
+            maxLength={4000}
+            defaultValue={initial?.notes ?? ""}
+            className={inputClass}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("notesHelp")}
+          </p>
+        </div>
       </Section>
 
       <Section title={t("sections.acquisition")}>
@@ -351,6 +426,28 @@ export function BookForm({
           />
           <p className="mt-1 text-xs text-muted-foreground">
             {t("priceHelp")}
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor="listPrice" className={labelClass}>
+            {t("fields.listPrice")}
+          </label>
+          <input
+            id="listPrice"
+            name="listPrice"
+            inputMode="decimal"
+            placeholder="0.00"
+            defaultValue={
+              initial?.listPriceMinor !== null &&
+              initial?.listPriceMinor !== undefined
+                ? (initial.listPriceMinor / 100).toFixed(2)
+                : ""
+            }
+            className={inputClass}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            {t("listPriceHelp")}
           </p>
         </div>
 

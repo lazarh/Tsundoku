@@ -187,18 +187,24 @@ model Book {
   familyId              String
   family                Organization   @relation(fields: [familyId], references: [id], onDelete: Cascade)
   title                 String
+  subtitle              String?
   mediaType             MediaType      @default(BOOK)
   edition               String?
   isbn                  String?
   issn                  String?
   publicationYear       Int?
   numPages              Int?
+  dimensions            String?
   format                BookFormat?
   publisher             String?
+  placeOfPublication    String?
+  genre                 String?
   languageCode          String
   languageOther         String?
+  notes                 String?
   acquisitionDate       DateTime?
   acquisitionPriceMinor Int?
+  listPriceMinor        Int?
   readStatus            Boolean?
   signed                Boolean?
   condition             BookCondition?
@@ -248,18 +254,24 @@ model ArchivedBook {
   // Snapshot of the Book record at archive time
   originalBookId        String
   title                 String
+  subtitle              String?
   mediaType             MediaType
   edition               String?
   isbn                  String?
   issn                  String?
   publicationYear       Int?
   numPages              Int?
+  dimensions            String?
   format                BookFormat?
   publisher             String?
+  placeOfPublication    String?
+  genre                 String?
   languageCode          String
   languageOther         String?
+  notes                 String?
   acquisitionDate       DateTime?
   acquisitionPriceMinor Int?
+  listPriceMinor        Int?
   readStatus            Boolean?
   signed                Boolean?
   condition             BookCondition?

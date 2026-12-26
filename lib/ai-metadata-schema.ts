@@ -41,23 +41,45 @@ export function parseCoverExtraction(raw: unknown): CoverExtraction | undefined 
   };
 }
 
+const aiOptionalString = (max: number) =>
+  z.string().trim().max(max).nullable().optional().catch(undefined);
+
 const aiMetadataSchema = z.object({
   title: z.string().trim().min(1),
+  subtitle: aiOptionalString(300),
   authors: z.array(z.string().trim().min(1)).min(1).max(20),
   publisher: z.string().trim().min(1),
+  placeOfPublication: aiOptionalString(200),
   publicationYear: z.number().int().min(1).max(2100),
   languageCode: z.string().trim().nullable().optional(),
   numPages: z.number().int().min(1).max(100000),
+  dimensions: aiOptionalString(100),
+  genre: aiOptionalString(120),
+  notes: aiOptionalString(4000),
+  listPriceMinor: z
+    .number()
+    .int()
+    .min(0)
+    .max(100000000)
+    .nullable()
+    .optional()
+    .catch(undefined),
   coverUrl: z.string().url().nullable().optional(),
 });
 
 export type AiMetadata = {
   title: string;
+  subtitle?: string;
   authors: string[];
   publisher: string;
+  placeOfPublication?: string;
   publicationYear: number;
   languageCode: string;
   numPages: number;
+  dimensions?: string;
+  genre?: string;
+  notes?: string;
+  listPriceMinor?: number;
   coverUrl?: string;
 };
 
@@ -103,13 +125,19 @@ export function sanitizeAiMetadata(
 
   return {
     title: data.title,
+    subtitle: data.subtitle ?? undefined,
     authors: data.authors,
     publisher: data.publisher,
+    placeOfPublication: data.placeOfPublication ?? undefined,
     publicationYear: data.publicationYear,
     languageCode:
       normalizeLanguage(data.languageCode) ??
       fallbackLanguage(options.isbn, data.title, data.authors),
     numPages: data.numPages,
+    dimensions: data.dimensions ?? undefined,
+    genre: data.genre ?? undefined,
+    notes: data.notes ?? undefined,
+    listPriceMinor: data.listPriceMinor ?? undefined,
     coverUrl,
   };
 }

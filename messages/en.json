@@ -239,7 +239,13 @@
       "status": "Status",
       "authors": "Author(s)",
       "collections": "Collections",
-      "cover": "Cover"
+      "cover": "Cover",
+      "subtitle": "Subtitle",
+      "placeOfPublication": "Place of publication",
+      "dimensions": "Dimensions",
+      "genre": "Genre",
+      "notes": "Notes",
+      "listPrice": "List price (BGN)"
     },
     "authorsHelp": "Separate multiple authors with commas.",
     "priceHelp": "Stored as a single BGN amount.",
@@ -262,7 +268,9 @@
     "noAuthors": "No authors",
     "coverDeferred": "Cover images are added together with barcode scanning (Milestone 5).",
     "coverHelp": "The cover is fetched automatically when metadata provides one.",
-    "details": "Details"
+    "details": "Details",
+    "notesHelp": "Series, edition, or other catalogue notes.",
+    "listPriceHelp": "Printed or publisher's list price, separate from what you paid."
   },
   "collections": {
     "title": "Collections",

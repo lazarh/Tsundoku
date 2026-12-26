@@ -16,12 +16,18 @@ import { normalizeIsbn } from "@/lib/isbn";
 type ScanResult = {
   source: "openlibrary" | "googlebooks" | "serper";
   title: string;
+  subtitle?: string;
   authors: string[];
   publisher?: string;
+  placeOfPublication?: string;
   publicationYear?: number;
   isbn?: string;
   languageCode?: string;
   numPages?: number;
+  dimensions?: string;
+  genre?: string;
+  notes?: string;
+  listPriceMinor?: number;
   coverUrl?: string;
 };
 
@@ -54,11 +60,17 @@ type TorchCapabilities = MediaTrackCapabilities & {
 function initialFrom(isbn: string, result?: ScanResult): BookFormInitial {
   return {
     title: result?.title ?? "",
+    subtitle: result?.subtitle,
     authorsText: result?.authors?.join(", ") ?? "",
     isbn: result?.isbn ?? isbn,
     publisher: result?.publisher,
+    placeOfPublication: result?.placeOfPublication,
     publicationYear: result?.publicationYear ?? null,
     numPages: result?.numPages ?? null,
+    dimensions: result?.dimensions,
+    genre: result?.genre,
+    notes: result?.notes,
+    listPriceMinor: result?.listPriceMinor ?? null,
     languageCode:
       result?.languageCode ??
       (isbn.startsWith("978954") || isbn.startsWith("978619") ? "bg" : "en"),
@@ -593,10 +605,16 @@ export function ScanFlow({
       {
         isbn: result.isbn ?? item.isbn,
         title: result.title,
+        subtitle: result.subtitle,
         authors: result.authors,
         publisher: result.publisher,
+        placeOfPublication: result.placeOfPublication,
         publicationYear: result.publicationYear,
         numPages: result.numPages,
+        dimensions: result.dimensions,
+        genre: result.genre,
+        notes: result.notes,
+        listPriceMinor: result.listPriceMinor,
         languageCode: result.languageCode,
         coverUrl: result.coverUrl,
       },

@@ -18,10 +18,16 @@ export type ScanBulkState = {
 type IncomingScanBook = {
   isbn?: unknown;
   title?: unknown;
+  subtitle?: unknown;
   authors?: unknown;
   publisher?: unknown;
+  placeOfPublication?: unknown;
   publicationYear?: unknown;
   numPages?: unknown;
+  dimensions?: unknown;
+  genre?: unknown;
+  notes?: unknown;
+  listPriceMinor?: unknown;
   languageCode?: unknown;
   coverUrl?: unknown;
 };
@@ -29,10 +35,16 @@ type IncomingScanBook = {
 export type ScannedBookInput = {
   isbn?: string;
   title: string;
+  subtitle?: string;
   authors: string[];
   publisher?: string;
+  placeOfPublication?: string;
   publicationYear?: number;
   numPages?: number;
+  dimensions?: string;
+  genre?: string;
+  notes?: string;
+  listPriceMinor?: number;
   languageCode?: string;
   coverUrl?: string;
 };
@@ -48,6 +60,11 @@ function text(value: unknown, maxLength: number): string | undefined {
 function positiveInt(value: unknown, max: number): number | undefined {
   if (typeof value !== "number" || !Number.isInteger(value)) return undefined;
   return value > 0 && value <= max ? value : undefined;
+}
+
+function nonNegativeInt(value: unknown, max: number): number | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value)) return undefined;
+  return value >= 0 && value <= max ? value : undefined;
 }
 
 function defaultLanguage(isbn?: string): string {
@@ -77,10 +94,16 @@ function parseItem(raw: unknown): ScannedBookInput | null {
   return {
     isbn: normalizedIsbn,
     title,
+    subtitle: text(item.subtitle, 300),
     authors,
     publisher: text(item.publisher, 300),
+    placeOfPublication: text(item.placeOfPublication, 200),
     publicationYear: positiveInt(item.publicationYear, 2100),
     numPages: positiveInt(item.numPages, 100000),
+    dimensions: text(item.dimensions, 100),
+    genre: text(item.genre, 120),
+    notes: text(item.notes, 4000),
+    listPriceMinor: nonNegativeInt(item.listPriceMinor, 100000000),
     languageCode:
       languageCode && LANGUAGE_CODES.includes(languageCode)
         ? languageCode
@@ -148,10 +171,16 @@ export async function createScannedBooks(
         familyId,
         createdById: session.user.id,
         title: item.title,
+        subtitle: item.subtitle,
         isbn: item.isbn,
         publisher: item.publisher,
+        placeOfPublication: item.placeOfPublication,
         publicationYear: item.publicationYear,
         numPages: item.numPages,
+        dimensions: item.dimensions,
+        genre: item.genre,
+        notes: item.notes,
+        listPriceMinor: item.listPriceMinor,
         languageCode: item.languageCode ?? "en",
         coverPath,
         status: "CATALOGUE",

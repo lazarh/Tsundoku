@@ -71,18 +71,24 @@ All library entities carry a `familyId` foreign key. Audit fields: `createdAt` (
 | `id` | Primary Key | Required |
 | `familyId` | FK → Family | Required |
 | `title` | String | **Required** |
+| `subtitle` | String | Optional — separate from `title` |
 | `mediaType` | Enum | Required, default `BOOK` (`BOOK`, `MAGAZINE`, `COMIC`, `OTHER`) |
 | `edition` | String | Optional |
 | `isbn` | String | Optional |
 | `issn` | String | Optional |
 | `publicationYear` | Int | Optional |
 | `numPages` | Int | Optional |
+| `dimensions` | String | Optional (e.g., `"21 см"`) |
 | `format` | Enum | Optional (`Paperback`, `Hardcover`, `Leather Bound`, `Spiral-bound`, `Special`); meaningful only for `mediaType = BOOK` |
 | `publisher` | String | Optional |
+| `placeOfPublication` | String | Optional (e.g., `"София"`) |
+| `genre` | String | Optional (content type / literary genre, e.g., `"роман"`) |
 | `languageCode` | String | **Required** — ISO 639-1 code from a fixed list |
 | `languageOther` | String | Optional — free text used when `languageCode = "other"` |
+| `notes` | String | Optional — catalogue record notes (e.g., series/volume), separate from `conditionNotes` |
 | `acquisitionDate` | Date | Optional |
 | `acquisitionPriceMinor` | Int | Optional — minor units (stotinki); single implicit currency (BGN) |
+| `listPriceMinor` | Int | Optional — printed/list price in minor units, separate from what was paid |
 | `readStatus` | Boolean? | Optional (`null` = not set) |
 | `signed` | Boolean? | Optional |
 | `condition` | Enum | Optional (`Poor`, `OK`, `Good`, `Very Good`, `Near Great`, `Great`, `Mint`) |
@@ -233,7 +239,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 2. **Validate & Normalize:** Any payload from any supported symbology that passes the ISBN checksum is accepted (covers ISBNs printed as Code-128/39); ISBN-10 is converted to ISBN-13. Everything else is rejected with "Not a book barcode".
 3. **Duplicate Check:** Check the family library by ISBN/ISSN or normalized Title + Author. If found, prompt to view/edit the existing record or proceed anyway.
 4. **Metadata Lookup (per-user setting, Profile):**
-   * **Serper + AI (default):** Serper web search for the ISBN (or title), then OpenAI extraction into structured metadata (title, authors, publisher, year, language, pages) using the original script — Cyrillic for Bulgarian books. Every field is required: when the sources don't state publisher/year/pages, the model supplies its best bibliographic estimate; missing/invalid language and cover fall back deterministically (ISBN/script detection and the first image candidate, including an Open Library ISBN cover when Serper has no images). Incomplete responses are retried once.
+   * **Serper + AI (default):** Serper web search for the ISBN (or title), then OpenAI extraction into structured metadata (title, subtitle, authors, publisher, place of publication, year, language, pages, dimensions, genre, notes, list price) using the original script — Cyrillic for Bulgarian books. Core fields are required: when the sources don't state publisher/year/pages, the model supplies its best bibliographic estimate; missing/invalid language and cover fall back deterministically (ISBN/script detection and the first image candidate, including an Open Library ISBN cover when Serper has no images). Extra Cobiss-style catalogue fields (subtitle, place of publication, dimensions, genre, notes, list price) are extracted when stated by a Cobiss/publisher record and otherwise left null; invalid values are dropped without discarding the book. Incomplete responses are retried once.
    * **Google Books:** Google Books API with Open Library fallback.
    * Serper + AI falls back to Google Books when keys are missing or the lookup fails. Results are cached in the database by ISBN/query (cache versioned, so older sparse entries are refreshed on next lookup).
 5. **Selection & Creation:**
