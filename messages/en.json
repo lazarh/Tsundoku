@@ -461,7 +461,18 @@
     "detected": "Detected {isbn}",
     "lastDetected": "Last detected: {isbn}",
     "torch": "Flashlight",
-    "lowLightHint": "Hard to read? Turn on the flashlight and hold the barcode steady."
+    "lowLightHint": "Hard to read? Turn on the flashlight and hold the barcode steady.",
+    "scanCover": "Scan cover",
+    "scanCoverHint": "Photograph the cover to search by title and author.",
+    "readingCover": "Reading cover…",
+    "searchCover": "Search cover",
+    "retakeCover": "Retake",
+    "coverError": "Could not search by cover. Try again.",
+    "coverErrorAi": "Cover search requires Serper + AI keys to be configured.",
+    "coverErrorUnreadable": "Couldn't read the cover. Take a clearer, well-lit photo.",
+    "coverErrorTooLarge": "Photo is too large (max 8 MB).",
+    "coverErrorInvalid": "Choose an image file.",
+    "coverNoResults": "No matches found for “{title}”."
   },
   "statistics": {
     "title": "Statistics",

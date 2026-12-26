@@ -85,4 +85,10 @@ test("recent additions show uploaded covers", async ({ page }) => {
       cover.evaluate((image) => (image as HTMLImageElement).naturalWidth),
     )
     .toBeGreaterThan(0);
+
+  // The recent addition row opens the book.
+  const recentLink = page.getByRole("link", { name: /Covered Book/ });
+  await recentLink.click();
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name: "Covered Book" })).toBeVisible();
 });

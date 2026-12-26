@@ -107,35 +107,46 @@ export default async function HomePage({
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
             {recent.map((book) => (
-              <li key={book.id} className="flex items-center gap-3 px-4 py-3">
-                {book.coverPath ? (
-                  <img
-                    src={`/api/images/${book.coverPath}`}
-                    alt=""
-                    className="h-12 w-8 shrink-0 rounded object-cover"
-                  />
-                ) : (
-                  <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
-                    {book.mediaType === "BOOK" ? "BK" : book.mediaType.slice(0, 2)}
+              <li key={book.id}>
+                <Link
+                  href={`/catalogue/${book.id}`}
+                  className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50"
+                >
+                  {book.coverPath ? (
+                    <img
+                      src={`/api/images/${book.coverPath}`}
+                      alt=""
+                      className="h-12 w-8 shrink-0 rounded object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-8 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-medium text-muted-foreground">
+                      {book.mediaType === "BOOK"
+                        ? "BK"
+                        : book.mediaType.slice(0, 2)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium group-hover:underline">
+                      {book.title}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {book.authors
+                        .map((entry) => entry.author.name)
+                        .join(", ")}
+                      {book.publicationYear
+                        ? ` · ${book.publicationYear}`
+                        : ""}
+                    </p>
                   </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{book.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {book.authors
-                      .map((entry) => entry.author.name)
-                      .join(", ")}
-                    {book.publicationYear ? ` · ${book.publicationYear}` : ""}
+                  <p className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                    {t("addedBy", {
+                      name:
+                        book.createdBy.displayName ||
+                        book.createdBy.name ||
+                        "—",
+                    })}
                   </p>
-                </div>
-                <p className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-                  {t("addedBy", {
-                    name:
-                      book.createdBy.displayName ||
-                      book.createdBy.name ||
-                      "—",
-                  })}
-                </p>
+                </Link>
               </li>
             ))}
           </ul>

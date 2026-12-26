@@ -153,7 +153,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 ### Home / Dashboard
 * Family-wide totals and counts broken down by `status`.
 * **Quick Actions:** Scan Barcode, Manual Add, Export, Statistics.
-* **Recent Additions:** Last 10 items added by the family.
+* **Recent Additions:** Last 10 items added by the family, each linking to the book with its cover thumbnail (or placeholder).
 * Shortcuts to primary modules.
 
 ### Add Book
@@ -166,6 +166,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
   * **Results Handling:** Execute the provider search chain. Multiple results → selection list (`title`, `author`, `publisher`, `year`).
     * *Accept:* Open prefilled, editable `Book` form; auto-fetch cover from Open Library/Google Books if available (user may override with an uploaded photo).
     * *Reject / No Result:* Fall back to manual entry.
+* **Cover Photo Search:** Take or choose a photo of a book cover (preview with retake before searching). OpenAI vision extracts title, authors, ISBN and language from the photo (cached by image hash); the normal lookup runs by ISBN, or by title + author when no ISBN is visible. Requires Serper + OpenAI keys. If nothing matches, the manual form opens prefilled from the extracted cover details.
 * **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules.
 * **Manual Create Book Form:** All `Book` fields, `shelfLocation`, cover upload (file picker or auto-fetched), multiple gallery images, and assignment to collections/series. Required: `title`, at least one author, `languageCode`.
 

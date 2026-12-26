@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Flashlight, FlashlightOff, Loader2, Search, X } from "lucide-react";
+import { Camera, Flashlight, FlashlightOff, ImageUp, Loader2, RotateCcw, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -27,6 +27,13 @@ type ScanResult = {
 
 type Duplicate = { id: string; title: string };
 type QueueStatus = "loading" | "ready" | "none" | "duplicate" | "error";
+
+type CoverExtraction = {
+  isbn?: string;
+  title?: string;
+  authors: string[];
+  languageCode?: string;
+};
 
 type QueueItem = {
   id: string;
@@ -79,6 +86,8 @@ export function ScanFlow({
   const startingRef = useRef(false);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
   const handlerRef = useRef<(code: string) => void>(() => {});
+  const coverInputRef = useRef<HTMLInputElement | null>(null);
+  const coverPreviewRef = useRef<string | null>(null);
 
   const [scanning, setScanning] = useState(false);
   const [cameraError, setCameraError] = useState(false);
@@ -127,6 +136,16 @@ export function ScanFlow({
   const [searchResults, setSearchResults] = useState<ScanResult[] | null>(null);
   const [searchDuplicate, setSearchDuplicate] = useState<Duplicate | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+
+  const [coverPhoto, setCoverPhoto] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const [coverResults, setCoverResults] = useState<ScanResult[] | null>(null);
+  const [coverExtraction, setCoverExtraction] = useState<CoverExtraction | null>(
+    null,
+  );
+  const [coverDuplicate, setCoverDuplicate] = useState<Duplicate | null>(null);
 
   async function lookupItem(id: string, isbn: string) {
     try {
@@ -367,6 +386,10 @@ export function ScanFlow({
       streamRef.current = null;
       if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
       clearSlowHintTimer();
+      if (coverPreviewRef.current) {
+        URL.revokeObjectURL(coverPreviewRef.current);
+        coverPreviewRef.current = null;
+      }
       void audioRef.current?.close();
       audioRef.current = null;
     };
@@ -423,8 +446,23 @@ export function ScanFlow({
     setSearchError(null);
   }
 
+  function resetCover() {
+    if (coverPreviewRef.current) {
+      URL.revokeObjectURL(coverPreviewRef.current);
+      coverPreviewRef.current = null;
+    }
+    setCoverPhoto(null);
+    setCoverPreview(null);
+    setCoverBusy(false);
+    setCoverError(null);
+    setCoverResults(null);
+    setCoverExtraction(null);
+    setCoverDuplicate(null);
+  }
+
   function applyResult(result: ScanResult, isbn: string, itemId?: string) {
     stopCamera();
+    resetCover();
     setPrefill({ isbn: result.isbn ?? isbn, result, itemId });
     setReviewing(null);
     setSearchResults(null);
@@ -432,9 +470,119 @@ export function ScanFlow({
 
   function manualEntry(isbn: string, itemId?: string) {
     stopCamera();
+    resetCover();
     setPrefill({ isbn, itemId });
     setReviewing(null);
     setSearchResults(null);
+  }
+
+  function openCoverPicker() {
+    stopCamera();
+    setCoverError(null);
+    coverInputRef.current?.click();
+  }
+
+  function handleCoverSelected(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    resetCover();
+    if (!file.type.startsWith("image/")) {
+      setCoverError(t("coverErrorInvalid"));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setCoverError(t("coverErrorTooLarge"));
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    coverPreviewRef.current = url;
+    setCoverPhoto(file);
+    setCoverPreview(url);
+  }
+
+  function retakeCover() {
+    if (coverBusy) return;
+    openCoverPicker();
+  }
+
+  async function searchCover() {
+    if (!coverPhoto || coverBusy) return;
+
+    setCoverBusy(true);
+    setCoverError(null);
+    setCoverResults(null);
+    setCoverExtraction(null);
+    setCoverDuplicate(null);
+
+    try {
+      const body = new FormData();
+      body.append("cover", coverPhoto);
+      const response = await fetch(
+        `/api/scan/cover?lang=${encodeURIComponent(locale)}`,
+        { method: "POST", body },
+      );
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        extraction?: CoverExtraction;
+        duplicate?: Duplicate | null;
+        results?: ScanResult[];
+      } | null;
+
+      if (!response.ok) {
+        switch (data?.error) {
+          case "ai_unavailable":
+            setCoverError(t("coverErrorAi"));
+            break;
+          case "unreadable":
+            setCoverError(t("coverErrorUnreadable"));
+            break;
+          case "too_large":
+            setCoverError(t("coverErrorTooLarge"));
+            break;
+          case "invalid":
+            setCoverError(t("coverErrorInvalid"));
+            break;
+          default:
+            setCoverError(t("coverError"));
+        }
+        return;
+      }
+
+      setCoverExtraction(data?.extraction ?? null);
+      setCoverDuplicate(data?.duplicate ?? null);
+      setCoverResults(data?.results ?? []);
+    } catch {
+      setCoverError(t("coverError"));
+    } finally {
+      setCoverBusy(false);
+    }
+  }
+
+  function addCoverManually() {
+    const extraction = coverExtraction;
+    if (!extraction) return;
+
+    stopCamera();
+    if (extraction.title) {
+      setPrefill({
+        isbn: extraction.isbn ?? "",
+        result: {
+          source: "serper",
+          title: extraction.title,
+          authors: extraction.authors,
+          isbn: extraction.isbn,
+          languageCode: extraction.languageCode,
+        },
+      });
+    } else {
+      setPrefill({ isbn: extraction.isbn ?? "" });
+    }
+    setReviewing(null);
+    setSearchResults(null);
+    resetCover();
   }
 
   const bulkItems: ScannedBookInput[] = queue.flatMap((item) => {
@@ -620,6 +768,114 @@ export function ScanFlow({
             </p>
           )}
           {message && <p className="text-sm text-red-600">{message}</p>}
+        </div>
+
+        <div className="mt-4 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={openCoverPicker}
+              disabled={coverBusy}
+              className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            >
+              <ImageUp className="h-4 w-4" />
+              {t("scanCover")}
+            </button>
+            <input
+              ref={coverInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handleCoverSelected}
+            />
+            {!coverPreview && (
+              <p className="text-xs text-muted-foreground">
+                {t("scanCoverHint")}
+              </p>
+            )}
+          </div>
+
+          {coverError && (
+            <p className="mt-2 text-sm text-red-600">{coverError}</p>
+          )}
+
+          {coverPreview && coverPhoto && (
+            <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap items-start gap-4">
+                <img
+                  src={coverPreview}
+                  alt={t("scanCover")}
+                  className="h-32 w-24 rounded-md border border-border object-cover"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={searchCover}
+                    disabled={coverBusy}
+                    className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                  >
+                    {coverBusy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
+                    {coverBusy ? t("readingCover") : t("searchCover")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={retakeCover}
+                    disabled={coverBusy}
+                    className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    {t("retakeCover")}
+                  </button>
+                </div>
+              </div>
+
+              {coverExtraction && coverResults && coverResults.length === 0 && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-3">
+                  <p className="text-sm text-muted-foreground">
+                    {t("coverNoResults", {
+                      title:
+                        coverExtraction.title ?? coverExtraction.isbn ?? "",
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={addCoverManually}
+                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
+                  >
+                    {t("manualAdd")}
+                  </button>
+                </div>
+              )}
+
+              {coverDuplicate && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/20">
+                  <p>
+                    {t("alreadyInCatalogue", { title: coverDuplicate.title })}
+                  </p>
+                  <Link
+                    href={`/catalogue/${coverDuplicate.id}`}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    {t("viewExisting")}
+                  </Link>
+                </div>
+              )}
+
+              {coverResults && coverResults.length > 0 && (
+                <div>
+                  <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {t("resultsTitle")}
+                  </h3>
+                  {resultList(coverResults, coverExtraction?.isbn ?? "")}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </section>
 

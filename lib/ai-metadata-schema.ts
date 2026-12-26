@@ -1,5 +1,45 @@
 import { z } from "zod";
+import { normalizeIsbn } from "@/lib/isbn";
 import { LANGUAGE_CODES } from "@/lib/languages";
+
+const coverExtractionSchema = z.object({
+  isbn: z.string().trim().nullable().optional(),
+  title: z.string().trim().nullable().optional(),
+  authors: z.array(z.string().trim().min(1)).max(20).default([]),
+  languageCode: z.string().trim().nullable().optional(),
+});
+
+export type CoverExtraction = {
+  isbn?: string;
+  title?: string;
+  authors: string[];
+  languageCode?: string;
+};
+
+/**
+ * Validates the vision model's JSON extracted from a cover photo. Returns
+ * undefined when neither a valid ISBN nor a title could be read.
+ */
+export function parseCoverExtraction(raw: unknown): CoverExtraction | undefined {
+  const parsed = coverExtractionSchema.safeParse(raw);
+  if (!parsed.success) return undefined;
+
+  const data = parsed.data;
+  const isbn = data.isbn ? normalizeIsbn(data.isbn) ?? undefined : undefined;
+  const title = data.title || undefined;
+  if (!isbn && !title) return undefined;
+
+  const authors = Array.from(
+    new Set(data.authors.map((author) => author.trim()).filter(Boolean)),
+  );
+
+  return {
+    isbn,
+    title,
+    authors,
+    languageCode: normalizeLanguage(data.languageCode),
+  };
+}
 
 const aiMetadataSchema = z.object({
   title: z.string().trim().min(1),
