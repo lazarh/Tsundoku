@@ -141,6 +141,8 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Catalogue search, filters, sort, pagination.
 - Barcode scanning (ZXing) with single/batch queue, ISBN validation, duplicate detection, and metadata lookup via **Serper + OpenAI** (default, per-user) or **Google Books**, with Open Library fallback and AI-selected covers. Batch items stay queued after saving one and can be created in bulk. The camera viewfinder shows live scan feedback, beeps on detection, and offers a flashlight toggle on supported devices.
 - **Cover photo search:** photograph a cover and have OpenAI vision read the title/author/ISBN, then run the same metadata lookup; the photo is cached by image hash so it's only read once. It needs Serper + OpenAI keys.
+- **Complete AI metadata:** Serper + OpenAI lookups always return publisher, publication year, page count, language and a cover URL (estimates when sources omit facts; deterministic language/cover fallbacks), with one retry for incomplete responses. Existing cached entries are refreshed on next lookup.
+- **Clean up books (Profile):** family owners/admins can delete all books in the family after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept.
 - Home **Recent additions** rows show covers and link straight to each book.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.

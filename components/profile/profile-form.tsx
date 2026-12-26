@@ -1,7 +1,12 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useActionState, useState } from "react";
+import { ConfirmSubmitButton } from "@/components/confirm-submit";
+import {
+  deleteAllFamilyBooks,
+  type CleanupBooksState,
+} from "@/lib/actions/profile";
 import { authClient } from "@/lib/auth-client";
 
 export function ProfileForm({
@@ -11,6 +16,8 @@ export function ProfileForm({
   booksAdded,
   metadataMode,
   aiAvailable,
+  totalBooks,
+  canCleanup,
 }: {
   initialDisplayName: string;
   fallbackName: string;
@@ -18,9 +25,15 @@ export function ProfileForm({
   booksAdded: number;
   metadataMode: string;
   aiAvailable: boolean;
+  totalBooks: number;
+  canCleanup: boolean;
 }) {
   const t = useTranslations("profile");
   const common = useTranslations("common");
+  const [cleanupState, cleanupAction, cleanupPending] = useActionState(
+    deleteAllFamilyBooks,
+    {} as CleanupBooksState,
+  );
   const [displayName, setDisplayName] = useState(
     initialDisplayName || fallbackName,
   );
@@ -146,6 +159,40 @@ export function ProfileForm({
           <p className="mt-1 text-2xl font-semibold">{booksAdded}</p>
         </div>
       </section>
+
+      {canCleanup && (
+        <section className="rounded-xl border border-red-200 bg-card p-5 dark:border-red-900/50">
+          <h2 className="text-sm font-semibold text-red-700 dark:text-red-300">
+            {t("cleanupTitle")}
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("cleanupDescription", { count: totalBooks })}
+          </p>
+
+          <form action={cleanupAction} className="mt-4">
+            <ConfirmSubmitButton
+              message={t("cleanupConfirm", { count: totalBooks })}
+              disabled={cleanupPending || totalBooks === 0}
+              className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-300"
+            >
+              {cleanupPending ? t("cleanupPending") : t("cleanupButton")}
+            </ConfirmSubmitButton>
+          </form>
+
+          {cleanupState.ok && (
+            <p className="mt-3 text-sm text-green-600">
+              {t("cleanupSuccess", { count: cleanupState.deleted ?? 0 })}
+            </p>
+          )}
+          {cleanupState.error && (
+            <p className="mt-3 text-sm text-red-600">
+              {cleanupState.error === "forbidden"
+                ? t("cleanupForbidden")
+                : t("cleanupError")}
+            </p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

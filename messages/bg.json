@@ -409,7 +409,15 @@
     "metadataSerperDescription": "Търсене в мрежата и AI извличане — най-добре за български/кирилски метаданни и корици.",
     "metadataGoogle": "Google Books",
     "metadataGoogleDescription": "Използва Google Books API. Някои български издания са с транслитерирани заглавия.",
-    "metadataUnavailable": "Serper + AI не е налично, докато SERPER_API_KEY и OPENAI_API_KEY не бъдат конфигурирани."
+    "metadataUnavailable": "Serper + AI не е налично, докато SERPER_API_KEY и OPENAI_API_KEY не бъдат конфигурирани.",
+    "cleanupTitle": "Изчистване на книги",
+    "cleanupDescription": "Изтрива завинаги всички {count} книги в това семейство (каталог, желания и за продажба). Авторите, колекциите, сериите, списъците с желания и архивът се запазват.",
+    "cleanupConfirm": "Да се изтрият ли всички {count} книги в това семейство? Действието е необратимо.",
+    "cleanupButton": "Изтрий всички книги",
+    "cleanupPending": "Изтриване…",
+    "cleanupSuccess": "Изтрити книги: {count}.",
+    "cleanupError": "Книгите не можаха да бъдат изтрити. Опитайте отново.",
+    "cleanupForbidden": "Само собственици или администратори на семейството могат да правят това."
   },
   "scan": {
     "title": "Сканиране и добавяне",

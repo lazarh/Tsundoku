@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -106,4 +106,15 @@ export async function saveUploadedImage(file: File): Promise<string | null> {
 
   const buffer = Buffer.from(await file.arrayBuffer());
   return saveBuffer(buffer, file.type);
+}
+
+/** Removes a stored image file if it exists; ignores missing/permission errors. */
+export async function deleteStoredImage(relativePath: string): Promise<void> {
+  const target = resolveImagePath(relativePath);
+  if (!target) return;
+  try {
+    await unlink(target);
+  } catch {
+    // Missing files or filesystem errors should not block cleanup.
+  }
 }

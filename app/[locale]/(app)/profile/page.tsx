@@ -1,18 +1,24 @@
 import { prisma } from "@/lib/db";
-import { getFamilyContext } from "@/lib/family";
+import { getFamilyContext, isFamilyOwnerOrAdmin } from "@/lib/family";
 import { isAiMetadataConfigured } from "@/lib/metadata-ai";
 import { ProfileForm } from "@/components/profile/profile-form";
 
 export default async function ProfilePage() {
-  const { session } = await getFamilyContext();
+  const { session, familyId } = await getFamilyContext();
 
   if (!session) {
     return null;
   }
 
-  const booksAdded = await prisma.book.count({
-    where: { createdById: session.user.id },
-  });
+  const [booksAdded, totalBooks, canCleanup] = await Promise.all([
+    prisma.book.count({
+      where: { createdById: session.user.id },
+    }),
+    familyId ? prisma.book.count({ where: { familyId } }) : Promise.resolve(0),
+    familyId
+      ? isFamilyOwnerOrAdmin(familyId, session.user.id)
+      : Promise.resolve(false),
+  ]);
 
   return (
     <ProfileForm
@@ -22,6 +28,8 @@ export default async function ProfilePage() {
       booksAdded={booksAdded}
       metadataMode={session.user.metadataMode ?? "serper"}
       aiAvailable={isAiMetadataConfigured()}
+      totalBooks={totalBooks}
+      canCleanup={canCleanup}
     />
   );
 }

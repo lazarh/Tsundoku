@@ -54,7 +54,7 @@ An application for cataloguing books, magazines, and other printed media, suppor
   * **Owner:** Invite/remove members, backup/restore, all regular actions.
   * **Member:** All regular actions; cannot invite/remove members or run restore.
 * **Scope:** All library data (books, collections, series, wishlists, listings, authors, archive) is family-scoped and shared equally among members. Nothing is user-private except the profile display name.
-* **Profile:** Editable display name plus basic personal statistics (e.g., items added by that user).
+* **Profile:** Editable display name plus basic personal statistics (e.g., items added by that user). Family owners/admins also get a **Clean up books** action that permanently deletes all books in the family (catalogue, wishlist, for sale) after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept, and unreferenced cover files are removed.
 
 ---
 
@@ -233,9 +233,9 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 2. **Validate & Normalize:** Any payload from any supported symbology that passes the ISBN checksum is accepted (covers ISBNs printed as Code-128/39); ISBN-10 is converted to ISBN-13. Everything else is rejected with "Not a book barcode".
 3. **Duplicate Check:** Check the family library by ISBN/ISSN or normalized Title + Author. If found, prompt to view/edit the existing record or proceed anyway.
 4. **Metadata Lookup (per-user setting, Profile):**
-   * **Serper + AI (default):** Serper web search for the ISBN (or title), then OpenAI extraction into structured metadata (title, authors, publisher, year, language, pages) using the original script — Cyrillic for Bulgarian books. Cover selected from Serper image results.
+   * **Serper + AI (default):** Serper web search for the ISBN (or title), then OpenAI extraction into structured metadata (title, authors, publisher, year, language, pages) using the original script — Cyrillic for Bulgarian books. Every field is required: when the sources don't state publisher/year/pages, the model supplies its best bibliographic estimate; missing/invalid language and cover fall back deterministically (ISBN/script detection and the first image candidate, including an Open Library ISBN cover when Serper has no images). Incomplete responses are retried once.
    * **Google Books:** Google Books API with Open Library fallback.
-   * Serper + AI falls back to Google Books when keys are missing or the lookup fails. Results are cached in the database by ISBN/query.
+   * Serper + AI falls back to Google Books when keys are missing or the lookup fails. Results are cached in the database by ISBN/query (cache versioned, so older sparse entries are refreshed on next lookup).
 5. **Selection & Creation:**
    * Multiple results → selection list (`title`, `author`, `publisher`, `year`).
    * Accept → prefilled `Book` form + auto-fetched cover (Open Library/Google Books).

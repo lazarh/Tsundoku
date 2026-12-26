@@ -1,5 +1,23 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+/** Returns true when the user is an owner or admin of the family/organization. */
+export async function isFamilyOwnerOrAdmin(
+  familyId: string,
+  userId: string,
+): Promise<boolean> {
+  const member = await prisma.member.findFirst({
+    where: { organizationId: familyId, userId },
+    select: { role: true },
+  });
+  if (!member) return false;
+
+  return member.role
+    .split(",")
+    .map((role) => role.trim().toLowerCase())
+    .some((role) => role === "owner" || role === "admin");
+}
 
 /**
  * Returns the current session and the family (organization) it belongs to.

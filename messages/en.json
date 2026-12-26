@@ -409,7 +409,15 @@
     "metadataSerperDescription": "Web search plus AI extraction — best for Bulgarian/Cyrillic metadata and covers.",
     "metadataGoogle": "Google Books",
     "metadataGoogleDescription": "Uses the Google Books API. Some Bulgarian editions have transliterated titles.",
-    "metadataUnavailable": "Serper + AI is unavailable until SERPER_API_KEY and OPENAI_API_KEY are configured."
+    "metadataUnavailable": "Serper + AI is unavailable until SERPER_API_KEY and OPENAI_API_KEY are configured.",
+    "cleanupTitle": "Clean up books",
+    "cleanupDescription": "Permanently delete all {count} books in this family (catalogue, wishlist and for sale). Authors, collections, series, wishlist lists and archived books are kept.",
+    "cleanupConfirm": "Delete all {count} books in this family? This cannot be undone.",
+    "cleanupButton": "Delete all books",
+    "cleanupPending": "Deleting…",
+    "cleanupSuccess": "Books deleted: {count}.",
+    "cleanupError": "Could not delete the books. Try again.",
+    "cleanupForbidden": "Only family owners or admins can do this."
   },
   "scan": {
     "title": "Scan & add",
