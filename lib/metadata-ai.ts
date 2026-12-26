@@ -7,7 +7,7 @@ import type { MetadataResult } from "@/lib/providers";
 const SERPER_ENDPOINT = "https://google.serper.dev";
 const PROVIDER_TIMEOUT_MS = 12_000;
 const AI_TIMEOUT_MS = 25_000;
-const CACHE_VERSION = 1;
+const CACHE_VERSION = 2;
 const CACHE_PREFIX = "serper";
 
 type SerperOrganic = { title?: string; link?: string; snippet?: string };
@@ -68,12 +68,41 @@ async function serperRequest<T>(
 
 
 
+type ImageCandidate = { url: string; title?: string; source?: string };
+
+function collectImageCandidates(
+  images: SerperImagesResponse,
+  isbn: string | null,
+): ImageCandidate[] {
+  const candidates: ImageCandidate[] = [];
+  const seen = new Set<string>();
+
+  for (const image of images.images ?? []) {
+    const url = (image.imageUrl ?? image.thumbnailUrl)?.trim();
+    if (!url || !url.startsWith("https://") || seen.has(url)) continue;
+    seen.add(url);
+    candidates.push({ url, title: image.title, source: image.source });
+    if (candidates.length >= 8) break;
+  }
+
+  if (candidates.length === 0 && isbn) {
+    const url = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+    candidates.push({
+      url,
+      title: "Open Library ISBN cover",
+      source: "Open Library",
+    });
+  }
+
+  return candidates;
+}
+
 function buildPrompt(
   isbn: string | null,
   query: string | null,
   locale: string | undefined,
   search: SerperSearchResponse,
-  images: SerperImagesResponse,
+  imageCandidates: ImageCandidate[],
 ): string {
   const organic = (search.organic ?? [])
     .slice(0, 6)
@@ -87,11 +116,10 @@ function buildPrompt(
     ? `Knowledge graph: ${search.knowledgeGraph.title ?? ""} — ${search.knowledgeGraph.description ?? ""}`
     : "";
 
-  const imageList = (images.images ?? [])
-    .slice(0, 8)
+  const imageList = imageCandidates
     .map(
       (image, index) =>
-        `${index + 1}. ${image.title ?? ""} | ${image.source ?? ""} | ${image.imageUrl ?? ""}`,
+        `${index + 1}. ${image.title ?? ""} | ${image.source ?? ""} | ${image.url}`,
     )
     .join("\n");
 
@@ -99,13 +127,14 @@ function buildPrompt(
 App locale: ${locale ?? "en"}
 
 Extract one book's metadata and reply with JSON only:
-{"title": string, "authors": string[], "publisher": string|null, "publicationYear": number|null, "languageCode": string|null, "numPages": number|null, "coverUrl": string|null}
+{"title": string, "authors": string[], "publisher": string, "publicationYear": number, "languageCode": string, "numPages": number, "coverUrl": string}
 
 Rules:
-- Use the title and author names in the book's original script. For Bulgarian books, use Cyrillic when the app locale is "bg"; otherwise use the Latin/English form if the sources provide one.
+- Every field is mandatory. Never return null, an empty string, an empty array, or omit a key.
+- Prefer exact values from the search results. Use the title and author names in the book's original script. For Bulgarian books, use Cyrillic when the app locale is "bg"; otherwise use the Latin/English form if the sources provide one.
+- If the search results do not state the publisher, publication year, page count, or language, use your bibliographic knowledge of this exact book to provide your best concrete estimate. Never leave a field blank or empty.
 - languageCode must be an ISO 639-1 code (e.g. "bg", "en").
-- coverUrl must be exactly one of the image URLs listed below, or null.
-- Do not invent values; use null when a field is unknown.
+- coverUrl must be exactly one of the image URLs listed below. When image candidates are listed, always pick the most appropriate front cover. If none are listed, set coverUrl to null.
 - Prefer the matching ISBN/edition; ignore unrelated books.
 
 Search results:
@@ -117,16 +146,29 @@ Image candidates:
 ${imageList || "(none)"}`;
 }
 
-async function extractMetadata(
-  isbn: string | null,
-  query: string | null,
-  locale: string | undefined,
-  search: SerperSearchResponse,
-  images: SerperImagesResponse,
-): Promise<AiMetadata | undefined> {
-  const key = openAiKey();
-  if (!key) return undefined;
+type ChatMessage = {
+  role: "system" | "user" | "assistant";
+  content: string;
+};
 
+function parseJsonContent(content: string): unknown {
+  try {
+    return JSON.parse(content);
+  } catch {
+    const match = content.match(/\{[\s\S]*\}/);
+    if (!match) return undefined;
+    try {
+      return JSON.parse(match[0]);
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+async function requestCompletion(
+  key: string,
+  messages: ChatMessage[],
+): Promise<string | undefined> {
   const baseUrl = (
     process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
@@ -141,17 +183,7 @@ async function extractMetadata(
       model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
       temperature: 0.1,
       response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You extract book metadata from web search results. Reply with a single JSON object only, no markdown.",
-        },
-        {
-          role: "user",
-          content: buildPrompt(isbn, query, locale, search, images),
-        },
-      ],
+      messages,
     }),
     signal: AbortSignal.timeout(AI_TIMEOUT_MS),
   });
@@ -163,30 +195,63 @@ async function extractMetadata(
   const payload = (await response.json()) as {
     choices?: { message?: { content?: string } }[];
   };
+  return payload.choices?.[0]?.message?.content;
+}
 
-  const content = payload.choices?.[0]?.message?.content;
-  if (!content) return undefined;
+async function extractMetadata(
+  isbn: string | null,
+  query: string | null,
+  locale: string | undefined,
+  search: SerperSearchResponse,
+  images: SerperImagesResponse,
+): Promise<AiMetadata | undefined> {
+  const key = openAiKey();
+  if (!key) return undefined;
 
-  let raw: unknown;
-  try {
-    raw = JSON.parse(content);
-  } catch {
-    const match = content.match(/\{[\s\S]*\}/);
-    if (!match) return undefined;
-    try {
-      raw = JSON.parse(match[0]);
-    } catch {
-      return undefined;
+  const imageCandidates = collectImageCandidates(images, isbn);
+  const candidates = new Set(imageCandidates.map((image) => image.url));
+  const fallbackCoverUrl = imageCandidates[0]?.url;
+  const sanitizeOptions = {
+    candidates,
+    fallbackCoverUrl,
+    isbn: isbn ?? undefined,
+  };
+
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "You extract book metadata from web search results. Reply with a single JSON object only, no markdown. Every field is required.",
+    },
+    {
+      role: "user",
+      content: buildPrompt(isbn, query, locale, search, imageCandidates),
+    },
+  ];
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const content = await requestCompletion(key, messages);
+    if (!content) return undefined;
+
+    const raw = parseJsonContent(content);
+    if (raw !== undefined) {
+      const metadata = sanitizeAiMetadata(raw, sanitizeOptions);
+      if (metadata) return metadata;
+    }
+
+    if (attempt === 0) {
+      messages.push(
+        { role: "assistant", content },
+        {
+          role: "user",
+          content:
+            "Your previous response was invalid or incomplete. Reply again with a single JSON object only. Every field is required: non-empty title, non-empty authors array, publisher, publicationYear, languageCode, numPages, and coverUrl (exactly one of the listed image candidate URLs when candidates were listed; null only if none were listed). Use your best bibliographic estimate if the search results do not state a value.",
+        },
+      );
     }
   }
 
-  const candidates = new Set(
-    (images.images ?? [])
-      .map((image) => image.imageUrl)
-      .filter((url): url is string => Boolean(url)),
-  );
-
-  return sanitizeAiMetadata(raw, { candidates });
+  return undefined;
 }
 
 async function readCache(key: string): Promise<MetadataResult[] | undefined> {
@@ -230,11 +295,11 @@ function toResult(ai: AiMetadata, isbn?: string): MetadataResult {
     source: "serper",
     title: ai.title,
     authors: ai.authors,
-    publisher: ai.publisher ?? undefined,
-    publicationYear: ai.publicationYear ?? undefined,
-    languageCode: ai.languageCode ?? undefined,
-    numPages: ai.numPages ?? undefined,
-    coverUrl: ai.coverUrl ?? undefined,
+    publisher: ai.publisher,
+    publicationYear: ai.publicationYear,
+    languageCode: ai.languageCode,
+    numPages: ai.numPages,
+    coverUrl: ai.coverUrl,
     isbn,
   };
 }

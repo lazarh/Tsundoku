@@ -43,15 +43,23 @@ export function parseCoverExtraction(raw: unknown): CoverExtraction | undefined 
 
 const aiMetadataSchema = z.object({
   title: z.string().trim().min(1),
-  authors: z.array(z.string().trim().min(1)).max(20).default([]),
-  publisher: z.string().trim().nullable().optional(),
-  publicationYear: z.number().int().min(1).max(2100).nullable().optional(),
+  authors: z.array(z.string().trim().min(1)).min(1).max(20),
+  publisher: z.string().trim().min(1),
+  publicationYear: z.number().int().min(1).max(2100),
   languageCode: z.string().trim().nullable().optional(),
-  numPages: z.number().int().min(1).max(100000).nullable().optional(),
+  numPages: z.number().int().min(1).max(100000),
   coverUrl: z.string().url().nullable().optional(),
 });
 
-export type AiMetadata = z.infer<typeof aiMetadataSchema>;
+export type AiMetadata = {
+  title: string;
+  authors: string[];
+  publisher: string;
+  publicationYear: number;
+  languageCode: string;
+  numPages: number;
+  coverUrl?: string;
+};
 
 function normalizeLanguage(value?: string | null): string | undefined {
   if (!value) return undefined;
@@ -59,30 +67,49 @@ function normalizeLanguage(value?: string | null): string | undefined {
   return LANGUAGE_CODES.includes(code) ? code : undefined;
 }
 
+function fallbackLanguage(
+  isbn: string | undefined,
+  title: string,
+  authors: string[],
+): string {
+  if (isbn?.startsWith("978954") || isbn?.startsWith("978619")) return "bg";
+  if (/[\u0400-\u04FF]/.test(`${title} ${authors.join(" ")}`)) return "bg";
+  return "en";
+}
+
 /**
  * Validates the model's JSON and drops URLs that were not offered as image
- * candidates (prevents arbitrary/SSRF URLs from model output).
+ * candidates (prevents arbitrary/SSRF URLs from model output). Missing or
+ * invalid language/cover values fall back deterministically: ISBN/Cyrillic
+ * detection for language, and the first image candidate for the cover.
  */
 export function sanitizeAiMetadata(
   raw: unknown,
-  options: { candidates: Set<string> },
+  options: {
+    candidates: Set<string>;
+    fallbackCoverUrl?: string;
+    isbn?: string;
+  },
 ): AiMetadata | undefined {
   const parsed = aiMetadataSchema.safeParse(raw);
   if (!parsed.success) return undefined;
 
   const data = parsed.data;
-  const coverUrl =
+  const aiCover =
     data.coverUrl && options.candidates.has(data.coverUrl)
       ? data.coverUrl
       : undefined;
+  const coverUrl = aiCover ?? options.fallbackCoverUrl;
 
   return {
     title: data.title,
     authors: data.authors,
-    publisher: data.publisher ?? undefined,
-    publicationYear: data.publicationYear ?? undefined,
-    languageCode: normalizeLanguage(data.languageCode),
-    numPages: data.numPages ?? undefined,
+    publisher: data.publisher,
+    publicationYear: data.publicationYear,
+    languageCode:
+      normalizeLanguage(data.languageCode) ??
+      fallbackLanguage(options.isbn, data.title, data.authors),
+    numPages: data.numPages,
     coverUrl,
   };
 }
