@@ -433,12 +433,17 @@ export function ScanFlow({
     setCoverDuplicate(null);
   }
 
-  function applyResult(result: BookLookupResult, isbn: string, itemId?: string) {
+  function applyResult(
+    result: BookLookupResult,
+    isbn: string,
+    itemId?: string,
+    keepSearchResults = false,
+  ) {
     stopCamera();
     resetCover();
     setPrefill({ isbn: result.isbn ?? isbn, result, itemId });
     setReviewing(null);
-    setSearchResults(null);
+    if (!keepSearchResults) setSearchResults(null);
   }
 
   function manualEntry(isbn: string, itemId?: string) {
@@ -613,7 +618,12 @@ export function ScanFlow({
     );
   }
 
-  const resultList = (results: BookLookupResult[], isbn: string, itemId?: string) => (
+  const resultList = (
+    results: BookLookupResult[],
+    isbn: string,
+    itemId?: string,
+    keepSearchResults = false,
+  ) => (
     <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {results.map((result, index) => (
         <li
@@ -633,7 +643,9 @@ export function ScanFlow({
           </div>
           <button
             type="button"
-            onClick={() => applyResult(result, isbn, itemId)}
+            onClick={() =>
+              applyResult(result, isbn, itemId, keepSearchResults)
+            }
             className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground"
           >
             {t("use")}
@@ -1064,7 +1076,7 @@ export function ScanFlow({
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               {t("resultsTitle")}
             </h3>
-            {resultList(searchResults, searchQuery)}
+            {resultList(searchResults, searchQuery, undefined, true)}
           </div>
         )}
 

@@ -71,7 +71,14 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
   await expect(page.getByLabel("Author(s)")).toHaveValue("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
 
-  await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+$/);
+  // Saving stays on the lookup page and keeps the results for the next book.
+  await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+\/new$/);
+  await expect(page.getByText("Added to this wishlist.")).toBeVisible();
+  await expect(page.getByText("Dune Messiah")).toBeVisible();
+  await expect(page.getByPlaceholder("ISBN")).toHaveValue("9780306406157");
+
+  await page.getByRole("link", { name: "To Acquire", exact: true }).click();
+  await page.getByRole("link", { name: /^Wanted / }).click();
   await expect(
     page.getByRole("link", { name: "Dune Messiah", exact: true }),
   ).toBeVisible();

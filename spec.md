@@ -180,7 +180,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
     * *Accept:* Open prefilled, editable `Book` form; auto-fetch cover from Open Library/Google Books if available (user may override with an uploaded photo).
     * *Reject / No Result:* Fall back to manual entry.
 * **Cover Photo Search:** Take or choose a photo of a book cover (preview with retake before searching). OpenAI vision extracts title, authors, ISBN and language from the photo (cached by image hash); the normal lookup runs by ISBN, or by title + author when no ISBN is visible. Requires Serper + OpenAI keys. If nothing matches, the manual form opens prefilled from the extracted cover details.
-* **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules. Title search returns up to 10 distinct results (Serper + AI list extraction, topped up from Google Books/Open Library when needed). Switching between ISBN and Title clears the field and previous results.
+* **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules. Title search returns up to 10 distinct results (Serper + AI list extraction, topped up from Google Books/Open Library when needed). Switching between ISBN and Title clears the field and previous results. Selecting one result and saving it keeps the result list so more books can be added without searching again.
 * **Manual Create Book Form:** All `Book` fields, `shelfLocation`, cover upload (file picker or auto-fetched), multiple gallery images, and assignment to collections/series. Required: `title`, at least one author, `languageCode`.
 
 ### Catalogue (Browse / Search / Filter / Sort)
@@ -201,7 +201,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 ### To Acquire (Wishlist)
 * **Overview:** Create, rename or delete wishlists; cards show book counts.
 * **Detail View:** List of books; add an existing book through the searchable fuzzy picker (catalogue books or wishlist books not yet in this list); remove from list; promote a book to the catalogue; rename/delete list (danger zone).
-* **Add New Book:** Search by ISBN or title using the existing Serper + AI / Google Books lookup pipeline (with results list and "Use"), opening the review form prefilled with metadata — or choose "Enter manually" for the full blank book form. Saved books are attached to the wishlist as `WISHLIST`.
+* **Add New Book:** Search by ISBN or title using the existing Serper + AI / Google Books lookup pipeline (with results list and "Use"), opening the review form prefilled with metadata — or choose "Enter manually" for the full blank book form. Saved books are attached to the wishlist as `WISHLIST`; saving stays on the lookup page with the previous results preserved so more books can be added without another search.
 * **Promotion:** Promote a wishlist book directly to `CATALOGUE`: flips `status`, removes it from its wishlist(s), and offers collection assignment.
 * **Membership rules:** A `WISHLIST` book may belong to 0..n wishlists. Adding an existing `CATALOGUE` book to a wishlist sets its status to `WISHLIST`; removing it from its last list (or deleting that list) returns it to `CATALOGUE`. Books created as `WISHLIST` stay `WISHLIST` (unlisted) when removed from a list.
 

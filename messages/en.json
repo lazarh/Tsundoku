@@ -371,7 +371,8 @@
     "addedTo": "Added to {list}",
     "lookupTitle": "Find a book",
     "lookupHelp": "Search by ISBN or title to identify the book with Serper + AI, then review and add it. You can also enter it manually.",
-    "backToSearch": "Back to search"
+    "backToSearch": "Back to search",
+    "savedToWishlist": "Added to this wishlist."
   },
   "sell": {
     "title": "To Sell/Exchange",

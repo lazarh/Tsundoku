@@ -33,6 +33,7 @@ export function BookLookup({
   const [duplicate, setDuplicate] = useState<Duplicate | null>(null);
   const [searchedIsbn, setSearchedIsbn] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<{
     isbn: string;
     result?: BookLookupResult;
@@ -53,6 +54,11 @@ export function BookLookup({
           collections={collections}
           listId={listId}
           defaultStatus="WISHLIST"
+          stayOnPage
+          onSaved={() => {
+            setPrefill(null);
+            setSuccess(t("savedToWishlist"));
+          }}
           initial={{
             ...bookFormInitialFrom(prefill.isbn, prefill.result),
             status: "WISHLIST",
@@ -65,6 +71,7 @@ export function BookLookup({
   async function runSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setSuccess(null);
     setResults(null);
     setDuplicate(null);
     setSearchedIsbn("");
@@ -115,6 +122,7 @@ export function BookLookup({
   }
 
   function selectResult(result: BookLookupResult) {
+    setSuccess(null);
     setPrefill({
       isbn: result.isbn ?? searchedIsbn,
       result,
@@ -122,6 +130,7 @@ export function BookLookup({
   }
 
   function manualEntry() {
+    setSuccess(null);
     const trimmed = query.trim();
     if (mode === "isbn") {
       setPrefill({ isbn: normalizeIsbn(trimmed) ?? trimmed });
@@ -137,6 +146,7 @@ export function BookLookup({
 
   return (
     <div className="space-y-6">
+      {success && <p className="text-sm text-green-600">{success}</p>}
       <p className="text-sm text-muted-foreground">{t("lookupHelp")}</p>
 
       <section className="rounded-xl border border-border bg-card p-4">
