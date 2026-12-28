@@ -66,6 +66,12 @@ type BackupPayload = {
     createdAt: string;
     items: { bookId: string }[];
   }[];
+  sellGroups?: {
+    id: string;
+    name: string;
+    createdAt: string;
+    items: { bookId: string }[];
+  }[];
   archived: {
     reason: ArchiveReason;
     archivedAt: string;
@@ -150,6 +156,7 @@ export async function restoreBackup(formData: FormData): Promise<void> {
       await tx.archivedBook.deleteMany({ where: { familyId } });
       await tx.series.deleteMany({ where: { familyId } });
       await tx.wishlistList.deleteMany({ where: { familyId } });
+      await tx.sellGroup.deleteMany({ where: { familyId } });
       await tx.collection.deleteMany({ where: { familyId } });
       await tx.author.deleteMany({ where: { familyId } });
 
@@ -256,6 +263,20 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             createdAt: toDate(wishlist.createdAt) ?? new Date(),
             items: {
               create: wishlist.items.map((item) => ({ bookId: item.bookId })),
+            },
+          },
+        });
+      }
+
+      for (const group of payload.sellGroups ?? []) {
+        await tx.sellGroup.create({
+          data: {
+            id: group.id,
+            familyId,
+            name: group.name,
+            createdAt: toDate(group.createdAt) ?? new Date(),
+            items: {
+              create: group.items.map((item) => ({ bookId: item.bookId })),
             },
           },
         });

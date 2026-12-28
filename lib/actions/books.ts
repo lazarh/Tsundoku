@@ -13,6 +13,7 @@ import {
 } from "@/lib/options";
 import { archiveSchema, bookSchema } from "@/lib/validation";
 import { resolveAuthorIds } from "@/lib/author-utils";
+import { ensureBookInSellGroup } from "@/lib/sell-groups";
 import { saveImageFromUrl, saveUploadedImage } from "@/lib/storage";
 
 export type BookActionState = { error?: string; ok?: true; id?: string };
@@ -56,6 +57,19 @@ function parseAuthorNames(value: FormDataEntryValue | null): string[] {
     seen.add(key);
     return true;
   });
+}
+
+async function syncSellGroupForBook(
+  familyId: string,
+  locale: string,
+  bookId: string,
+  status: string,
+): Promise<void> {
+  if (status === "FOR_SALE") {
+    await ensureBookInSellGroup(familyId, locale, bookId);
+  } else {
+    await prisma.sellGroupItem.deleteMany({ where: { bookId } });
+  }
 }
 
 export async function saveBook(
@@ -187,6 +201,8 @@ export async function saveBook(
       },
     });
 
+    await syncSellGroupForBook(familyId, locale, id, scalars.status);
+
     revalidatePath("/", "layout");
     if (stayOnPage) return { ok: true, id };
     redirect(localePath(locale, `/catalogue/${id}`));
@@ -207,6 +223,8 @@ export async function saveBook(
       },
     },
   });
+
+  await syncSellGroupForBook(familyId, locale, created.id, scalars.status);
 
   if (wishlist) {
     await prisma.wishlistItem.createMany({

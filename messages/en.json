@@ -292,7 +292,10 @@
     "delete": "Delete",
     "backToCollections": "Back to collections",
     "notFound": "Collection not found.",
-    "createdAt": "Created on"
+    "createdAt": "Created on",
+    "renameTitle": "Rename collection",
+    "saveName": "Save name",
+    "deleteDescription": "Delete this collection? Books stay in the catalogue and keep their status."
   },
   "authors": {
     "title": "Authors",
@@ -369,9 +372,25 @@
   },
   "sell": {
     "title": "To Sell/Exchange",
-    "addListing": "Add listing",
-    "empty": "No copies are listed for sale.",
-    "listingCount": "{count} listings",
+    "newGroup": "New group",
+    "namePlaceholder": "Group name",
+    "createGroup": "Create group",
+    "emptyGroups": "No groups yet.",
+    "bookCount": "{count} books",
+    "detailBooks": "Books in this group",
+    "noBooks": "This group is empty. Add an existing book below.",
+    "addExisting": "Add an existing book",
+    "selectBook": "Select a book",
+    "add": "Add",
+    "remove": "Remove",
+    "moveTo": "Move to…",
+    "move": "Move",
+    "renameTitle": "Rename group",
+    "saveName": "Save name",
+    "deleteGroup": "Delete group",
+    "deleteConfirm": "Delete this group? Books stay in the catalogue.",
+    "backToGroups": "Back to sell/exchange",
+    "notFound": "Group not found.",
     "archiveReason": "Reason",
     "archiveAction": "Archive",
     "archiveConfirm": "Archive this listing? The record moves to the archive."
@@ -532,5 +551,11 @@
     "restore": "Restore backup",
     "restored": "Backup restored successfully.",
     "error": "The backup could not be restored. Check that the file is a Tsundoku backup."
+  },
+  "bookPicker": {
+    "placeholder": "Search by title, author or ISBN…",
+    "noResults": "No matching books.",
+    "hint": "Start typing to search the catalogue.",
+    "clear": "Clear search"
   }
 }

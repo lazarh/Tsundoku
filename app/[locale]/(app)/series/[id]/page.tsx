@@ -2,6 +2,7 @@ import { Trash2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { ConfirmSubmitButton } from "@/components/confirm-submit";
+import { type BookOption } from "@/components/books/book-picker";
 import { SeriesSlots, type SlotData } from "@/components/series/series-slots";
 import {
   deleteSeries,
@@ -50,8 +51,20 @@ export default async function SeriesDetailPage({
       seriesSlots: { none: { seriesId: series.id } },
     },
     orderBy: { title: "asc" },
-    select: { id: true, title: true },
+    select: {
+      id: true,
+      title: true,
+      isbn: true,
+      authors: { select: { author: { select: { name: true } } } },
+    },
   });
+
+  const bookOptions: BookOption[] = availableBooks.map((book) => ({
+    id: book.id,
+    title: book.title,
+    authors: book.authors.map((entry) => entry.author.name).join(", "),
+    isbn: book.isbn,
+  }));
 
   const slots: SlotData[] = series.slots.map((slot) => ({
     id: slot.id,
@@ -89,7 +102,7 @@ export default async function SeriesDetailPage({
           <SeriesSlots
             seriesId={series.id}
             slots={slots}
-            availableBooks={availableBooks}
+            availableBooks={bookOptions}
           />
         ) : (
           <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">

@@ -16,7 +16,7 @@ export async function GET() {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const [family, authors, collections, books, series, wishlists, archived] =
+  const [family, authors, collections, books, series, wishlists, archived, sellGroups] =
     await Promise.all([
       prisma.organization.findUnique({
         where: { id: familyId },
@@ -49,6 +49,10 @@ export async function GET() {
         include: { items: { select: { bookId: true } } },
       }),
       prisma.archivedBook.findMany({ where: { familyId } }),
+      prisma.sellGroup.findMany({
+        where: { familyId },
+        include: { items: { select: { bookId: true } } },
+      }),
     ]);
 
   const payload = {
@@ -61,6 +65,7 @@ export async function GET() {
     series,
     wishlists,
     archived,
+    sellGroups,
   };
 
   const stamp = new Date().toISOString().slice(0, 10);

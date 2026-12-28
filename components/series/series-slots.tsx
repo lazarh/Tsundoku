@@ -19,6 +19,7 @@ import { GripVertical, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
+import { BookPicker, type BookOption } from "@/components/books/book-picker";
 import {
   assignBookToSlot,
   removeBookFromSlot,
@@ -27,7 +28,6 @@ import {
 
 type SlotBook = { id: string; title: string };
 export type SlotData = { id: string; position: number; book: SlotBook | null };
-type BookOption = { id: string; title: string };
 
 function SlotRow({
   slot,
@@ -54,9 +54,6 @@ function SlotRow({
     transform: CSS.Transform.toString(transform),
     transition,
   };
-
-  const smallSelect =
-    "rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary";
 
   return (
     <li
@@ -109,26 +106,17 @@ function SlotRow({
           {availableBooks.length > 0 && (
             <form
               action={assignBookToSlot}
-              className="flex max-w-full items-center gap-1"
+              className="flex flex-wrap items-center gap-1"
             >
               <input type="hidden" name="seriesId" value={seriesId} />
               <input type="hidden" name="slotId" value={slot.id} />
-              <select
+              <BookPicker
+                key={availableBooks.length}
                 name="bookId"
-                required
-                defaultValue=""
-                aria-label={t("selectBook")}
-                className={`${smallSelect} max-w-44`}
-              >
-                <option value="" disabled>
-                  {t("selectBook")}
-                </option>
-                {availableBooks.map((book) => (
-                  <option key={book.id} value={book.id}>
-                    {book.title}
-                  </option>
-                ))}
-              </select>
+                books={availableBooks}
+                label={t("selectBook")}
+                className="w-56 max-w-full"
+              />
               <button
                 type="submit"
                 className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"

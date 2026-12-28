@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
+import { BookPicker } from "@/components/books/book-picker";
 import { ConfirmSubmitButton } from "@/components/confirm-submit";
 import {
   addBookToWishlist,
@@ -61,7 +62,12 @@ export default async function WishlistDetailPage({
         wishlistItems: { none: { listId: list.id } },
       },
       orderBy: { title: "asc" },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        isbn: true,
+        authors: { select: { author: { select: { name: true } } } },
+      },
     }),
     prisma.collection.findMany({
       where: { familyId },
@@ -69,6 +75,13 @@ export default async function WishlistDetailPage({
       select: { id: true, name: true },
     }),
   ]);
+
+  const bookOptions = availableBooks.map((book) => ({
+    id: book.id,
+    title: book.title,
+    authors: book.authors.map((entry) => entry.author.name).join(", "),
+    isbn: book.isbn,
+  }));
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -190,21 +203,13 @@ export default async function WishlistDetailPage({
         ) : (
           <form action={addBookToWishlist} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="listId" value={list.id} />
-            <select
+            <BookPicker
+              key={bookOptions.length}
               name="bookId"
-              required
-              defaultValue=""
-              className="min-w-64 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-            >
-              <option value="" disabled>
-                {t("selectBook")}
-              </option>
-              {availableBooks.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.title}
-                </option>
-              ))}
-            </select>
+              books={bookOptions}
+              label={t("selectBook")}
+              className="min-w-64 flex-1"
+            />
             <button
               type="submit"
               className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"

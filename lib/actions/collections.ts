@@ -21,6 +21,28 @@ export async function createCollection(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+export async function renameCollection(formData: FormData): Promise<void> {
+  const { familyId } = await getFamilyContext();
+  if (!familyId) return;
+
+  const id = String(formData.get("id") ?? "");
+  const parsed = collectionNameSchema.safeParse(formData.get("name"));
+  if (!id || !parsed.success) return;
+
+  const collection = await prisma.collection.findFirst({
+    where: { id, familyId },
+    select: { id: true },
+  });
+
+  if (!collection) return;
+
+  await prisma.collection.update({
+    where: { id: collection.id },
+    data: { name: parsed.data },
+  });
+  revalidatePath("/", "layout");
+}
+
 export async function deleteCollection(formData: FormData): Promise<void> {
   const { familyId } = await getFamilyContext();
   if (!familyId) return;

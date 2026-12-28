@@ -1,6 +1,7 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
+import { BookPicker } from "@/components/books/book-picker";
 import { ConfirmSubmitButton } from "@/components/confirm-submit";
 import { archiveBook } from "@/lib/actions/books";
 import {
@@ -8,6 +9,7 @@ import {
   deleteCollection,
   moveBookToCollection,
   removeBookFromCollection,
+  renameCollection,
 } from "@/lib/actions/collections";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
@@ -66,9 +68,21 @@ export default async function CollectionDetailPage({
         collections: { none: { collectionId: collection.id } },
       },
       orderBy: { title: "asc" },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        isbn: true,
+        authors: { select: { author: { select: { name: true } } } },
+      },
     }),
   ]);
+
+  const bookOptions = availableBooks.map((book) => ({
+    id: book.id,
+    title: book.title,
+    authors: book.authors.map((entry) => entry.author.name).join(", "),
+    isbn: book.isbn,
+  }));
 
   const smallSelect =
     "rounded-md border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary";
@@ -90,16 +104,6 @@ export default async function CollectionDetailPage({
             {t("bookCount", { count: collection.books.length })}
           </p>
         </div>
-        <form action={deleteCollection}>
-          <input type="hidden" name="id" value={collection.id} />
-          <input type="hidden" name="locale" value={locale} />
-          <ConfirmSubmitButton
-            message={t("deleteConfirm")}
-            className="rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-          >
-            {t("deleteCollection")}
-          </ConfirmSubmitButton>
-        </form>
       </div>
 
       <section>
@@ -213,21 +217,13 @@ export default async function CollectionDetailPage({
             className="flex flex-wrap items-end gap-2"
           >
             <input type="hidden" name="collectionId" value={collection.id} />
-            <select
+            <BookPicker
+              key={bookOptions.length}
               name="bookId"
-              required
-              defaultValue=""
-              className="min-w-64 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-            >
-              <option value="" disabled>
-                {t("selectBook")}
-              </option>
-              {availableBooks.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.title}
-                </option>
-              ))}
-            </select>
+              books={bookOptions}
+              label={t("selectBook")}
+              className="min-w-64 flex-1"
+            />
             <button
               type="submit"
               className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
@@ -237,6 +233,53 @@ export default async function CollectionDetailPage({
             </button>
           </form>
         )}
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="mb-4 text-sm font-semibold">{t("renameTitle")}</h2>
+        <form action={renameCollection} className="flex flex-wrap items-end gap-2">
+          <input type="hidden" name="id" value={collection.id} />
+          <div className="min-w-56 flex-1">
+            <label
+              htmlFor="collection-rename"
+              className="mb-1 block text-sm font-medium"
+            >
+              {t("namePlaceholder")}
+            </label>
+            <input
+              id="collection-rename"
+              name="name"
+              required
+              maxLength={120}
+              defaultValue={collection.name}
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+          >
+            {t("saveName")}
+          </button>
+        </form>
+      </section>
+
+      <section className="rounded-xl border border-red-200 bg-card p-5 dark:border-red-900/40">
+        <h2 className="mb-2 text-sm font-semibold">{t("deleteCollection")}</h2>
+        <p className="mb-4 text-sm text-muted-foreground">
+          {t("deleteDescription")}
+        </p>
+        <form action={deleteCollection}>
+          <input type="hidden" name="id" value={collection.id} />
+          <input type="hidden" name="locale" value={locale} />
+          <ConfirmSubmitButton
+            message={t("deleteConfirm")}
+            className="inline-flex items-center gap-2 rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+          >
+            <Trash2 className="h-4 w-4" />
+            {t("deleteCollection")}
+          </ConfirmSubmitButton>
+        </form>
       </section>
     </div>
   );

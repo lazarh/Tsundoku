@@ -103,6 +103,7 @@ model Organization {
   collections   Collection[]
   series        Series[]
   wishlists     WishlistList[]
+  sellGroups    SellGroup[]
   authors       Author[]
 
   @@unique([slug])
@@ -221,6 +222,7 @@ model Book {
   collections   BookCollection[]
   seriesSlots   SeriesSlot[]
   wishlistItems WishlistItem[]
+  sellGroupItems SellGroupItem[]
   authors       BookAuthor[]
 
   @@index([familyId, status])
@@ -360,6 +362,31 @@ model WishlistItem {
   @@id([listId, bookId])
   @@index([bookId])
   @@map("wishlist_item")
+}
+
+model SellGroup {
+  id        String       @id @default(cuid())
+  familyId  String
+  family    Organization @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime     @default(now())
+
+  items SellGroupItem[]
+
+  @@unique([familyId, name])
+  @@index([familyId])
+  @@map("sell_group")
+}
+
+model SellGroupItem {
+  groupId String
+  group   SellGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  bookId  String
+  book    Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, bookId])
+  @@index([bookId])
+  @@map("sell_group_item")
 }
 
 model Author {

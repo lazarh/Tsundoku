@@ -1,4 +1,4 @@
-import { FolderPlus, Layers } from "lucide-react";
+import { Layers, Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { createCollection } from "@/lib/actions/collections";
@@ -29,20 +29,26 @@ export default async function CollectionsPage({
 
       <form
         action={createCollection}
-        className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-4"
+        className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-4"
       >
-        <input
-          name="name"
-          required
-          maxLength={120}
-          placeholder={t("namePlaceholder")}
-          className="min-w-56 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-        />
+        <div className="min-w-56 flex-1">
+          <label htmlFor="collection-name" className="mb-1 block text-sm font-medium">
+            {t("newCollection")}
+          </label>
+          <input
+            id="collection-name"
+            name="name"
+            required
+            maxLength={120}
+            placeholder={t("namePlaceholder")}
+            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+        </div>
         <button
           type="submit"
           className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
         >
-          <FolderPlus className="h-4 w-4" />
+          <Plus className="h-4 w-4" />
           {t("create")}
         </button>
       </form>

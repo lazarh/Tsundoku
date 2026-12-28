@@ -37,8 +37,9 @@ test("create a series, fill a slot, and adjust positions", async ({ page }) => {
     page.locator('[data-testid="series-slot"][data-filled="false"]'),
   ).toHaveCount(2);
 
-  // Fill the first slot.
-  await page.getByLabel("Select a book").first().selectOption({ label: "Foundation" });
+  // Fill the first slot using the fuzzy book picker.
+  await page.getByLabel("Select a book").first().fill("Foundaton");
+  await page.getByRole("option", { name: /Foundation/ }).click();
   await page.getByRole("button", { name: "Add", exact: true }).first().click();
   await expect(page.getByText("1 / 2 owned")).toBeVisible();
   await expect(

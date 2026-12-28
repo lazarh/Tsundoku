@@ -127,6 +127,13 @@ All library entities carry a `familyId` foreign key. Audit fields: `createdAt` (
 #### `WishlistItem` (Join Table)
 * `listId` (FK) — *Composite PK*, `bookId` (FK) — *Composite PK*
 
+#### `SellGroup`
+* `id` (PK), `familyId` (FK), `name`, `createdAt`
+* Represents a sell/exchange group (default groups: To sell, To exchange; created lazily per family).
+
+#### `SellGroupItem` (Join Table)
+* `groupId` (FK) — *Composite PK*, `bookId` (FK) — *Composite PK*
+
 #### `Author`
 * `id` (PK), `familyId` (FK), `name` (String)
 
@@ -183,12 +190,13 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **List Item UI:** Cover thumbnail, title, author, year, collection badges.
 
 ### Collections
-* **Overview:** Create collection (by name); grid tiles showing name and book count.
-* **Detail View:** List items in collection; move items to another collection; archive book (with confirmation); add an existing catalogue book or create a new one.
+* **Overview:** Create, rename or delete collections; grid tiles showing name and book count.
+* **Detail View:** List items in collection; move items to another collection; archive book (with confirmation); add an existing book through the searchable fuzzy book picker. Rename and delete (danger zone) sections match Series.
+* **Consistency:** Collections and Series share the same create form (labelled input + button), rename section and bottom delete section with confirmation.
 
 ### Series
 * **Overview:** Create, delete, or rename series; list shows name, total count, and owned count.
-* **Detail View:** Ordered list of slots (owned books + empty placeholders). Supports adding a book to a slot, removing a book (slot reverts to placeholder), drag-and-drop reordering of slots, and updating `totalBooks` (auto-adjusting slots).
+* **Detail View:** Ordered list of slots (owned books + empty placeholders). Supports adding a book to a slot via the searchable fuzzy book picker, removing a book (slot reverts to placeholder), drag-and-drop reordering of slots, and updating `totalBooks` (auto-adjusting slots). Rename and delete sections match Collections.
 
 ### To Acquire (Wishlist)
 * **Overview:** Create, delete, or rename wishlists.
@@ -197,9 +205,10 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Membership rules:** A `WISHLIST` book may belong to 0..n wishlists; wishlists only contain `WISHLIST` books. A wishlist book in no list is "unlisted" (visible under To Acquire).
 
 ### To Sell / Exchange
-* Flat list of physical copies with status `FOR_SALE`.
-* **Copy model:** Each sellable physical copy is its own `Book` record. Listing a copy you also own catalogues a second record (the duplicate-detection "add anyway" path enables this).
-* Add book (full record) + attach camera/uploaded photos (stored as local files).
+* **Groups:** Books are organised into sell/exchange groups with two defaults created lazily per family — "To sell" and "To exchange" (localised on first creation). Users can create, rename and delete additional groups like collections/series.
+* **Group Detail:** List of books in the group with remove, move-to-another-group, and archive (sold/archived/lost/other, with confirmation). Add existing books through the searchable fuzzy book picker (title/author/ISBN).
+* **Book status:** Adding an existing `CATALOGUE` book to a group sets its status to `FOR_SALE`; removing it from its last group or deleting that group returns it to `CATALOGUE`. Books can belong to at most one group at a time.
+* **Legacy data:** Existing `FOR_SALE` books without a group are attached to the default "To sell" group on first visit; creating a book with status `FOR_SALE` elsewhere attaches it to the default group.
 * **Disposal:** When a copy is sold/archived/lost/etc., archive it: the record is copied to `ArchivedBook` with a reason (`SOLD`, `ARCHIVED`, `LOST`, `OTHER`) and removed from the active tables (with confirmation).
 
 ### Archive

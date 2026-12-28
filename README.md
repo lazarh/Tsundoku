@@ -144,6 +144,8 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - **Complete AI metadata:** Serper + OpenAI lookups always return publisher, publication year, page count, language and a cover URL (estimates when sources omit facts; deterministic language/cover fallbacks), with one retry for incomplete responses. Existing cached entries are refreshed on next lookup.
 - **Cobiss-style catalogue fields:** subtitle (separate field), place of publication, dimensions, genre, notes and list price are extracted via Serper + OpenAI when a Cobiss/publisher record provides them, and appear in the form and book page.
 - **Clean up books (Profile):** family owners/admins can delete all books in the family after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept.
+- **Searchable book picker:** Collections, series slots, wishlist lists and sell/exchange groups use a fuzzy combobox (case/diacritic-insensitive, typo-tolerant) matching title, author or ISBN instead of a long native dropdown.
+- **To Sell/Exchange groups:** default "To sell" and "To exchange" groups (plus custom groups) where existing catalogue books are picked and added; removing returns the book to the catalogue.
 - Home **Recent additions** rows show covers and link straight to each book.
 - Statistics with catalogue filters; CSV export; owner-only JSON backup/restore.
 - English and Bulgarian UI; system/light/dark theme.

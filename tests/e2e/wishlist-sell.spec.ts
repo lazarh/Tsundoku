@@ -50,26 +50,45 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("sell listing can be archived as sold", async ({ page }) => {
+test("sell listing can be added from the catalogue and archived as sold", async ({
+  page,
+}) => {
   await registerAndCreateFamily(page, "sell");
 
-  await page.getByRole("link", { name: "To Sell/Exchange", exact: true }).click();
-  await expect(page).toHaveURL(/\/to-sell$/);
-  await page.getByRole("link", { name: "Add listing" }).click();
-  await expect(page).toHaveURL(/\/to-sell\/new$/);
-
+  // The book must exist in the catalogue first.
+  await page.getByRole("link", { name: "Catalogue", exact: true }).click();
+  await page.getByRole("link", { name: "Add book" }).click();
+  await expect(page).toHaveURL(/\/catalogue\/new$/);
   await page.getByLabel(/^Title/).fill("Used Dune");
   await page.getByLabel("Author(s)").fill("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
   await expect(page.getByRole("heading", { name: "Used Dune" })).toBeVisible();
 
+  // Two default sell/exchange groups are created on first visit.
   await page.getByRole("link", { name: "To Sell/Exchange", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Used Dune" })).toBeVisible();
+  await expect(page).toHaveURL(/\/to-sell$/);
+  await expect(page.getByRole("link", { name: /^To sell / })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^To exchange / })).toBeVisible();
 
-  page.on("dialog", (dialog) => dialog.accept());
+  // Add the existing catalogue book to the "To sell" group via the fuzzy picker.
+  await page.getByRole("link", { name: /^To sell / }).click();
+  await expect(page).toHaveURL(/\/to-sell\/[a-z0-9]+$/);
+  await page.getByLabel("Select a book").fill("used dun");
+  await page.getByRole("option", { name: /Used Dune/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Used Dune", exact: true }),
+  ).toBeVisible();
+
+  // Archive it as sold from the group.
+  await page.getByRole("link", { name: "To Sell/Exchange", exact: true }).click();
+  await page.getByRole("link", { name: /^To sell / }).click();
+  page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: "Archive", exact: true }).click();
 
-  await expect(page.getByText("No copies are listed for sale.")).toBeVisible();
+  await expect(
+    page.getByText("This group is empty. Add an existing book below."),
+  ).toBeVisible();
 
   await page.getByRole("link", { name: "Archive", exact: true }).click();
   await expect(page).toHaveURL(/\/archive$/);
