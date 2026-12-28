@@ -236,6 +236,19 @@ export async function lookupByIsbn(
   return openLibraryByIsbn(isbn);
 }
 
+const MAX_TITLE_RESULTS = 10;
+
+function mergeTitleResults(groups: MetadataResult[][]): MetadataResult[] {
+  const merged = new Map<string, MetadataResult>();
+  for (const group of groups) {
+    for (const result of group) {
+      const key = `${result.title.toLowerCase()}|${(result.authors[0] ?? "").toLowerCase()}`;
+      if (!merged.has(key)) merged.set(key, result);
+    }
+  }
+  return [...merged.values()];
+}
+
 /** Title lookup: Serper + OpenAI when selected, otherwise Google + Open Library. */
 export async function lookupByTitle(
   query: string,
@@ -243,7 +256,19 @@ export async function lookupByTitle(
 ): Promise<MetadataResult[]> {
   if (options?.mode !== "google") {
     const ai = await lookupAiByTitle(query, options?.locale);
-    if (ai.length > 0) return ai;
+    if (ai.length >= MAX_TITLE_RESULTS) {
+      return ai.slice(0, MAX_TITLE_RESULTS);
+    }
+
+    const [google, openLibrary] = await Promise.all([
+      googleBooks(query),
+      openLibraryByTitle(query),
+    ]);
+    const fallback = mergeTitleResults([google, openLibrary]).sort((a, b) =>
+      a.title.localeCompare(b.title),
+    );
+
+    return mergeTitleResults([ai, fallback]).slice(0, MAX_TITLE_RESULTS);
   }
 
   const [google, openLibrary] = await Promise.all([
@@ -251,13 +276,7 @@ export async function lookupByTitle(
     openLibraryByTitle(query),
   ]);
 
-  const merged = new Map<string, MetadataResult>();
-  for (const result of [...google, ...openLibrary]) {
-    const key = `${result.title.toLowerCase()}|${(result.authors[0] ?? "").toLowerCase()}`;
-    if (!merged.has(key)) merged.set(key, result);
-  }
-
-  return [...merged.values()]
+  return mergeTitleResults([google, openLibrary])
     .sort((a, b) => a.title.localeCompare(b.title))
-    .slice(0, 12);
+    .slice(0, MAX_TITLE_RESULTS);
 }

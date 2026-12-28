@@ -146,6 +146,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - **Clean up books (Profile):** family owners/admins can delete all books in the family after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept.
 - **Restore from archive:** archived books can be restored to the active library from the Archive page with their snapshot metadata, cover, status and author names.
 - **Searchable book picker:** Collections, series slots, wishlist lists and sell/exchange groups use a fuzzy combobox (case/diacritic-insensitive, typo-tolerant) matching title, author or ISBN instead of a long native dropdown.
+- **Manual title search:** returns up to 10 distinct matches using Serper + AI list extraction, topped up with Google Books/Open Library; switching between ISBN and Title clears the field.
 - **To Acquire lookup:** Adding a new wishlist book starts with ISBN/title search through the existing Serper + AI (or Google Books) lookup pipeline with prefilled review, plus a manual-entry option; existing catalogue books can be added to a wishlist via the fuzzy picker.
 - **To Sell/Exchange groups:** default "To sell" and "To exchange" groups (plus custom groups) where existing catalogue books are picked and added; removing returns the book to the catalogue.
 - Home **Recent additions** rows show covers and link straight to each book.

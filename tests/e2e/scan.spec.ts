@@ -30,6 +30,10 @@ test("scan page renders camera and manual search", async ({ page }) => {
     .getByPlaceholder("Book title")
     .fill("Dune");
   await expect(page.getByRole("button", { name: "Search" })).toBeEnabled();
+
+  // Switching search type clears the field and stale results.
+  await page.getByRole("combobox").first().selectOption("isbn");
+  await expect(page.getByPlaceholder("ISBN")).toHaveValue("");
 });
 
 test("saving a scanned book stays on the scan page", async ({ page }) => {

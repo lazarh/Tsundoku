@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { normalizeIsbn } from "@/lib/isbn";
-import { sanitizeAiMetadata, type AiMetadata } from "@/lib/ai-metadata-schema";
+import {
+  sanitizeAiMetadata,
+  sanitizeAiMetadataList,
+  type AiMetadata,
+} from "@/lib/ai-metadata-schema";
 import type { MetadataResult } from "@/lib/providers";
 
 const SERPER_ENDPOINT = "https://google.serper.dev";
 const PROVIDER_TIMEOUT_MS = 12_000;
 const AI_TIMEOUT_MS = 25_000;
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 const CACHE_PREFIX = "serper";
 
 type SerperOrganic = { title?: string; link?: string; snippet?: string };
@@ -40,6 +44,7 @@ async function serperRequest<T>(
   path: "search" | "images",
   query: string,
   locale?: string,
+  num = 8,
 ): Promise<T> {
   const key = serperKey();
   if (!key) throw new Error("SERPER_API_KEY is not configured");
@@ -54,7 +59,7 @@ async function serperRequest<T>(
       q: query,
       gl: locale === "bg" ? "bg" : "us",
       hl: locale === "bg" ? "bg" : "en",
-      num: 8,
+      num,
     }),
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
@@ -105,7 +110,7 @@ function buildPrompt(
   imageCandidates: ImageCandidate[],
 ): string {
   const organic = (search.organic ?? [])
-    .slice(0, 6)
+    .slice(0, isbn ? 6 : 15)
     .map(
       (item, index) =>
         `${index + 1}. ${item.title ?? ""}\n   ${item.snippet ?? ""}\n   ${item.link ?? ""}`,
@@ -123,7 +128,42 @@ function buildPrompt(
     )
     .join("\n");
 
-  return `Target: ${isbn ? `ISBN ${isbn}` : `search query "${query}"`}
+  const context = `Search results:
+${organic || "(none)"}
+
+${knowledgeGraph}
+
+Image candidates:
+${imageList || "(none)"}`;
+
+  if (!isbn) {
+    return `Target: search query "${query}"
+App locale: ${locale ?? "en"}
+
+Extract up to 10 distinct matching books or editions from the search results and reply with JSON only:
+{"results": [{"title": string, "subtitle": string|null, "authors": string[], "publisher": string, "placeOfPublication": string|null, "publicationYear": number, "languageCode": string, "numPages": number, "dimensions": string|null, "genre": string|null, "notes": string|null, "listPriceMinor": number|null, "isbn": string|null, "coverUrl": string|null}]}
+
+Rules:
+- Return as many distinct matching books/editions as the search results support, up to 10, ordered by relevance. When the query is broad (e.g. a series or author), extract multiple matching entries instead of only one. Never include unrelated books; if fewer than 10 distinct matching books are supported, return only those.
+- Every result must contain all fields. The core fields (title, authors, publisher, publicationYear, languageCode, numPages) are mandatory: never return null, an empty string, an empty array, or omit a core key.
+- Prefer exact values from the search results. Use the title and author names in the book's original script. For Bulgarian books, use Cyrillic when the app locale is "bg"; otherwise use the Latin/English form if the sources provide one.
+- If the search results do not state the publisher, publication year, page count, or language for a result, use your bibliographic knowledge of that exact book to provide your best concrete estimate. Never leave a core field blank or empty.
+- title is the main title only; put a subtitle after a colon or dash into "subtitle" instead of merging it into title (null if there is no subtitle).
+- languageCode must be an ISO 639-1 code (e.g. "bg", "en").
+- Fill the extra catalogue fields (subtitle, placeOfPublication, dimensions, genre, notes, listPriceMinor) when the search results or a Cobiss/publisher/library record state or clearly imply them; otherwise return null for that extra field. Do not invent dimensions, prices, or notes.
+- placeOfPublication is the city from the imprint (e.g. "София" from "София : Потайниче, 2024").
+- dimensions is the physical size from the description, e.g. "21 см" (from "232 с. ; 21 см").
+- genre is the content type / literary genre when stated (e.g. "роман" from a Cobiss "Вид на материала" or content type row).
+- notes holds catalogue record notes (e.g. "Кн. 2 от поредицата ..."), not condition notes.
+- listPriceMinor is the printed/list price in minor units (e.g. "16 лв." -> 1600), not what the user paid.
+- isbn is a valid 10- or 13-digit ISBN for that specific result when visible or known, otherwise null. Never copy the same ISBN to different books.
+- coverUrl for each result must be exactly one of the image URLs listed below when it clearly matches that specific book; otherwise null. Do not reuse the same cover URL for different books.
+- Prefer matching editions; ignore unrelated books.
+
+${context}`;
+  }
+
+  return `Target: ISBN ${isbn}
 App locale: ${locale ?? "en"}
 
 Extract one book's metadata and reply with JSON only:
@@ -144,13 +184,7 @@ Rules:
 - coverUrl must be exactly one of the image URLs listed below. When image candidates are listed, always pick the most appropriate front cover. If none are listed, set coverUrl to null.
 - Prefer the matching ISBN/edition; ignore unrelated books.
 
-Search results:
-${organic || "(none)"}
-
-${knowledgeGraph}
-
-Image candidates:
-${imageList || "(none)"}`;
+${context}`;
 }
 
 type ChatMessage = {
@@ -261,6 +295,55 @@ async function extractMetadata(
   return undefined;
 }
 
+async function extractMetadataList(
+  query: string,
+  locale: string | undefined,
+  search: SerperSearchResponse,
+  images: SerperImagesResponse,
+): Promise<AiMetadata[] | undefined> {
+  const key = openAiKey();
+  if (!key) return undefined;
+
+  const imageCandidates = collectImageCandidates(images, null);
+  const candidates = new Set(imageCandidates.map((image) => image.url));
+
+  const messages: ChatMessage[] = [
+    {
+      role: "system",
+      content:
+        "You extract a list of books from web search results. Reply with a single JSON object only, no markdown. Every field in every result is required.",
+    },
+    {
+      role: "user",
+      content: buildPrompt(null, query, locale, search, imageCandidates),
+    },
+  ];
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const content = await requestCompletion(key, messages);
+    if (!content) return undefined;
+
+    const raw = parseJsonContent(content);
+    if (raw !== undefined) {
+      const metadata = sanitizeAiMetadataList(raw, { candidates });
+      if (metadata) return metadata;
+    }
+
+    if (attempt === 0) {
+      messages.push(
+        { role: "assistant", content },
+        {
+          role: "user",
+          content:
+            'Your previous response was invalid or incomplete. Reply again with a single JSON object {"results": [...]} containing up to 10 distinct books. Every result must include non-empty title and authors array, publisher, publicationYear, languageCode and numPages; estimate missing core values instead of using null. isbn and coverUrl may be null when unknown.',
+        },
+      );
+    }
+  }
+
+  return undefined;
+}
+
 async function readCache(key: string): Promise<MetadataResult[] | undefined> {
   const row = await prisma.metadataCache.findUnique({ where: { key } });
   if (!row) return undefined;
@@ -313,7 +396,7 @@ function toResult(ai: AiMetadata, isbn?: string): MetadataResult {
     notes: ai.notes,
     listPriceMinor: ai.listPriceMinor,
     coverUrl: ai.coverUrl,
-    isbn,
+    isbn: isbn ?? ai.isbn,
   };
 }
 
@@ -371,14 +454,20 @@ export async function lookupAiByTitle(
       locale === "bg" ? "корица книга" : "book cover"
     }`;
     const [search, images] = await Promise.all([
-      serperRequest<SerperSearchResponse>("search", query, locale),
-      serperRequest<SerperImagesResponse>("images", imageQuery, locale),
+      serperRequest<SerperSearchResponse>("search", query, locale, 20),
+      serperRequest<SerperImagesResponse>("images", imageQuery, locale, 10),
     ]);
 
-    const ai = await extractMetadata(null, query, locale, search, images);
-    if (!ai) return [];
+    const metadata = await extractMetadataList(query, locale, search, images);
+    if (!metadata) return [];
 
-    const results = [toResult(ai)];
+    const results = metadata.map((ai) => {
+      const result = toResult(ai);
+      if (!result.coverUrl && result.isbn) {
+        result.coverUrl = `https://covers.openlibrary.org/b/isbn/${result.isbn}-L.jpg?default=false`;
+      }
+      return result;
+    });
     await writeCache(key, results);
     return results;
   } catch (error) {

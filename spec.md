@@ -180,7 +180,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
     * *Accept:* Open prefilled, editable `Book` form; auto-fetch cover from Open Library/Google Books if available (user may override with an uploaded photo).
     * *Reject / No Result:* Fall back to manual entry.
 * **Cover Photo Search:** Take or choose a photo of a book cover (preview with retake before searching). OpenAI vision extracts title, authors, ISBN and language from the photo (cached by image hash); the normal lookup runs by ISBN, or by title + author when no ISBN is visible. Requires Serper + OpenAI keys. If nothing matches, the manual form opens prefilled from the extracted cover details.
-* **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules.
+* **Manual Search (by Title / ISBN / ISSN):** Same ISBN validation/normalization and duplicate detection rules. Title search returns up to 10 distinct results (Serper + AI list extraction, topped up from Google Books/Open Library when needed). Switching between ISBN and Title clears the field and previous results.
 * **Manual Create Book Form:** All `Book` fields, `shelfLocation`, cover upload (file picker or auto-fetched), multiple gallery images, and assignment to collections/series. Required: `title`, at least one author, `languageCode`.
 
 ### Catalogue (Browse / Search / Filter / Sort)

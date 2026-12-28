@@ -1010,9 +1010,15 @@ export function ScanFlow({
         <form onSubmit={runSearch} className="flex flex-wrap gap-2">
           <select
             value={searchMode}
-            onChange={(event) =>
-              setSearchMode(event.target.value as "isbn" | "title")
-            }
+            onChange={(event) => {
+              const next = event.target.value as "isbn" | "title";
+              if (next === searchMode) return;
+              setSearchMode(next);
+              setSearchQuery("");
+              setSearchResults(null);
+              setSearchDuplicate(null);
+              setSearchError(null);
+            }}
             className="rounded-md border border-border bg-background px-2.5 py-1.5 text-sm"
           >
             <option value="isbn">{t("searchIsbn")}</option>

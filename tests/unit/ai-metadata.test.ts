@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { sanitizeAiMetadata } from "@/lib/ai-metadata-schema";
+import {
+  sanitizeAiMetadata,
+  sanitizeAiMetadataList,
+} from "@/lib/ai-metadata-schema";
 
 const candidates = new Set([
   "https://cdn.example.com/cover.jpg",
@@ -153,5 +156,39 @@ describe("sanitizeAiMetadata", () => {
     );
 
     expect(result?.coverUrl).toBeUndefined();
+  });
+
+  it("normalizes a per-result ISBN", () => {
+    const result = sanitizeAiMetadata(
+      { ...validExtraction, isbn: "978-619-186-912-1" },
+      { candidates },
+    );
+
+    expect(result?.isbn).toBe("9786191869121");
+  });
+
+  it("validates title-search result lists, drops invalid/duplicate entries and caps at 10", () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      ...validExtraction,
+      title: `Book ${index + 1}`,
+      isbn: null,
+    }));
+    items.push({ ...validExtraction, title: "Book 1", isbn: null });
+    items.push({ ...validExtraction, title: "", isbn: null });
+
+    const results = sanitizeAiMetadataList({ results: items }, { candidates });
+
+    expect(results).toHaveLength(10);
+    expect(results?.map((entry) => entry.title)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Book ${index + 1}`),
+    );
+  });
+
+  it("accepts a bare array list and rejects malformed lists", () => {
+    expect(
+      sanitizeAiMetadataList([validExtraction], { candidates })?.[0]?.title,
+    ).toBe("Смъртоносна събота");
+    expect(sanitizeAiMetadataList({ results: "nope" }, { candidates })).toBeUndefined();
+    expect(sanitizeAiMetadataList([], { candidates })).toBeUndefined();
   });
 });

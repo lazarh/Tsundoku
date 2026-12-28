@@ -64,6 +64,7 @@ const aiMetadataSchema = z.object({
     .nullable()
     .optional()
     .catch(undefined),
+  isbn: z.string().trim().nullable().optional().catch(undefined),
   coverUrl: z.string().url().nullable().optional(),
 });
 
@@ -80,6 +81,7 @@ export type AiMetadata = {
   genre?: string;
   notes?: string;
   listPriceMinor?: number;
+  isbn?: string;
   coverUrl?: string;
 };
 
@@ -122,6 +124,7 @@ export function sanitizeAiMetadata(
       ? data.coverUrl
       : undefined;
   const coverUrl = aiCover ?? options.fallbackCoverUrl;
+  const isbn = data.isbn ? normalizeIsbn(data.isbn) ?? undefined : undefined;
 
   return {
     title: data.title,
@@ -132,12 +135,50 @@ export function sanitizeAiMetadata(
     publicationYear: data.publicationYear,
     languageCode:
       normalizeLanguage(data.languageCode) ??
-      fallbackLanguage(options.isbn, data.title, data.authors),
+      fallbackLanguage(options.isbn ?? isbn, data.title, data.authors),
     numPages: data.numPages,
     dimensions: data.dimensions ?? undefined,
     genre: data.genre ?? undefined,
     notes: data.notes ?? undefined,
     listPriceMinor: data.listPriceMinor ?? undefined,
+    isbn,
     coverUrl,
   };
+}
+
+/**
+ * Validates a list response from the AI (`{ results: [...] }` or a bare
+ * array), drops invalid/duplicate entries and caps the list at 10 books.
+ */
+export function sanitizeAiMetadataList(
+  raw: unknown,
+  options: {
+    candidates: Set<string>;
+  },
+): AiMetadata[] | undefined {
+  let items: unknown;
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (raw && typeof raw === "object" && "results" in raw) {
+    items = (raw as { results?: unknown }).results;
+  }
+  if (!Array.isArray(items)) return undefined;
+
+  const seen = new Set<string>();
+  const results: AiMetadata[] = [];
+
+  for (const item of items) {
+    if (results.length >= 10) break;
+    const metadata = sanitizeAiMetadata(item, options);
+    if (!metadata) continue;
+
+    const key = `${metadata.title.toLowerCase()}|${
+      metadata.isbn ?? metadata.authors[0]?.toLowerCase() ?? ""
+    }`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    results.push(metadata);
+  }
+
+  return results.length > 0 ? results : undefined;
 }
