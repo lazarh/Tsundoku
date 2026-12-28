@@ -144,6 +144,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - **Complete AI metadata:** Serper + OpenAI lookups always return publisher, publication year, page count, language and a cover URL (estimates when sources omit facts; deterministic language/cover fallbacks), with one retry for incomplete responses. Existing cached entries are refreshed on next lookup.
 - **Cobiss-style catalogue fields:** subtitle (separate field), place of publication, dimensions, genre, notes and list price are extracted via Serper + OpenAI when a Cobiss/publisher record provides them, and appear in the form and book page.
 - **Clean up books (Profile):** family owners/admins can delete all books in the family after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept.
+- **Restore from archive:** archived books can be restored to the active library from the Archive page with their snapshot metadata, cover, status and author names.
 - **Searchable book picker:** Collections, series slots, wishlist lists and sell/exchange groups use a fuzzy combobox (case/diacritic-insensitive, typo-tolerant) matching title, author or ISBN instead of a long native dropdown.
 - **To Acquire lookup:** Adding a new wishlist book starts with ISBN/title search through the existing Serper + AI (or Google Books) lookup pipeline with prefilled review, plus a manual-entry option; existing catalogue books can be added to a wishlist via the fuzzy picker.
 - **To Sell/Exchange groups:** default "To sell" and "To exchange" groups (plus custom groups) where existing catalogue books are picked and added; removing returns the book to the catalogue.
@@ -190,7 +191,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Camera scanning requires HTTPS (or localhost); plain-HTTP origins do not expose `getUserMedia`.
 - Batch scanning queues items for one-at-a-time review or a bulk **Create all books** action; saving one item keeps the rest of the queue intact. Bulk creation skips duplicate ISBNs and items without metadata.
 - Backup covers database records only; image files stay in `IMAGES_DIR`.
-- Archived records are read-only; there is no restore-from-archive or undo.
+- **Archive & restore:** archived books can be restored from the Archive page back into the library with their snapshot fields, cover, status and authors.
 
 ## License
 

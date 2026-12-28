@@ -12,6 +12,7 @@ import {
   STATUS_VALUES,
 } from "@/lib/options";
 import { archiveSchema, bookSchema } from "@/lib/validation";
+import { parseArchivedAuthorNames, serializeArchivedAuthorNames } from "@/lib/archive";
 import { resolveAuthorIds } from "@/lib/author-utils";
 import { ensureBookInSellGroup } from "@/lib/sell-groups";
 import { saveImageFromUrl, saveUploadedImage } from "@/lib/storage";
@@ -254,6 +255,9 @@ export async function archiveBook(formData: FormData): Promise<void> {
 
   const book = await prisma.book.findFirst({
     where: { id: parsed.data.id, familyId },
+    include: {
+      authors: { include: { author: { select: { name: true } } } },
+    },
   });
 
   if (!book) return;
@@ -266,6 +270,9 @@ export async function archiveBook(formData: FormData): Promise<void> {
         archivedById: session.user.id,
         originalBookId: book.id,
         title: book.title,
+        authorNames: serializeArchivedAuthorNames(
+          book.authors.map((entry) => entry.author.name),
+        ),
         subtitle: book.subtitle,
         mediaType: book.mediaType,
         edition: book.edition,
@@ -305,4 +312,91 @@ export async function archiveBook(formData: FormData): Promise<void> {
       ? redirectTo
       : "/catalogue";
   redirect(localePath(String(formData.get("locale") ?? "en"), safeTarget));
+}
+
+export async function restoreArchivedBook(formData: FormData): Promise<void> {
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return;
+
+  const locale = String(formData.get("locale") ?? "en");
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  const archived = await prisma.archivedBook.findFirst({
+    where: { id, familyId },
+  });
+  if (!archived) {
+    redirect(localePath(locale, "/archive"));
+  }
+
+  const authorIds = await resolveAuthorIds(
+    familyId,
+    parseArchivedAuthorNames(archived.authorNames),
+  );
+  const creator = await prisma.user.findUnique({
+    where: { id: archived.createdById },
+    select: { id: true },
+  });
+  const createdById = creator ? archived.createdById : session.user.id;
+  const existingBook = await prisma.book.findUnique({
+    where: { id: archived.originalBookId },
+    select: { id: true },
+  });
+
+  const restored = await prisma.$transaction(async (tx) => {
+    const removed = await tx.archivedBook.deleteMany({
+      where: { id: archived.id, familyId },
+    });
+    if (removed.count === 0) return null;
+
+    return tx.book.create({
+      data: {
+        ...(existingBook ? {} : { id: archived.originalBookId }),
+        familyId,
+        createdById,
+        title: archived.title,
+        subtitle: archived.subtitle,
+        mediaType: archived.mediaType,
+        edition: archived.edition,
+        isbn: archived.isbn,
+        issn: archived.issn,
+        publicationYear: archived.publicationYear,
+        numPages: archived.numPages,
+        dimensions: archived.dimensions,
+        format: archived.format,
+        publisher: archived.publisher,
+        placeOfPublication: archived.placeOfPublication,
+        genre: archived.genre,
+        languageCode: archived.languageCode,
+        languageOther: archived.languageOther,
+        notes: archived.notes,
+        acquisitionDate: archived.acquisitionDate,
+        acquisitionPriceMinor: archived.acquisitionPriceMinor,
+        listPriceMinor: archived.listPriceMinor,
+        readStatus: archived.readStatus,
+        signed: archived.signed,
+        condition: archived.condition,
+        conditionNotes: archived.conditionNotes,
+        shelfLocation: archived.shelfLocation,
+        coverPath: archived.coverPath,
+        status: archived.status,
+        createdAt: archived.createdAt,
+        authors: {
+          create: authorIds.map((authorId) => ({ authorId })),
+        },
+      },
+      select: { id: true, status: true },
+    });
+  });
+
+  if (!restored) {
+    redirect(localePath(locale, "/archive"));
+  }
+
+  if (restored.status === "FOR_SALE") {
+    await ensureBookInSellGroup(familyId, locale, restored.id);
+  }
+
+  revalidatePath("/", "layout");
+  redirect(localePath(locale, `/catalogue/${restored.id}`));
 }

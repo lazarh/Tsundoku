@@ -283,6 +283,7 @@ model ArchivedBook {
   status                BookStatus
   createdById           String
   createdAt             DateTime
+  authorNames           String?
 
   @@index([familyId, archivedAt])
   @@index([archivedById])

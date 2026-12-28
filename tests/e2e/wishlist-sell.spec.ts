@@ -158,4 +158,19 @@ test("sell listing can be added from the catalogue and archived as sold", async 
   const archivedRow = page.locator("li").filter({ hasText: "Used Dune" });
   await expect(archivedRow).toHaveCount(1);
   await expect(archivedRow).toContainText("Sold");
+
+  // Restore the archived book back into the library.
+  await archivedRow.getByRole("button", { name: "Restore" }).click();
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name: "Used Dune" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Frank Herbert" }),
+  ).toBeVisible();
+
+  // A restored FOR_SALE book is attached back to the default sell group.
+  await page.getByRole("link", { name: "To Sell/Exchange", exact: true }).click();
+  await page.getByRole("link", { name: /^To sell / }).click();
+  await expect(
+    page.getByRole("link", { name: "Used Dune", exact: true }),
+  ).toBeVisible();
 });

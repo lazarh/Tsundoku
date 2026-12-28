@@ -104,6 +104,7 @@ type BackupPayload = {
     status: BookStatus;
     createdById: string;
     createdAt: string;
+    authorNames?: string | null;
   }[];
 };
 
@@ -321,6 +322,7 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             status: archived.status,
             createdById: session.user.id,
             createdAt: toDate(archived.createdAt) ?? new Date(),
+            authorNames: archived.authorNames ?? null,
           },
         });
       }

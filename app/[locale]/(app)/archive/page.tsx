@@ -1,6 +1,8 @@
-import { Archive } from "lucide-react";
+import { Archive, RotateCcw } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
+import { restoreArchivedBook } from "@/lib/actions/books";
+import { parseArchivedAuthorNames } from "@/lib/archive";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
 import { formatDate, formatPriceMinor } from "@/lib/format";
@@ -57,38 +59,56 @@ export default async function ArchivePage({
         </div>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-          {archived.map((entry) => (
-            <li key={entry.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{entry.title}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {entry.publisher ? `${entry.publisher} · ` : ""}
-                  {entry.publicationYear ?? ""}
-                  {entry.condition
-                    ? ` · ${label(CONDITION_OPTIONS, "condition", entry.condition)}`
-                    : ""}
-                  {entry.acquisitionPriceMinor !== null
-                    ? ` · ${formatPriceMinor(entry.acquisitionPriceMinor)} лв.`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span className="rounded-full bg-muted px-2 py-0.5">
-                  {label(STATUS_OPTIONS, "status", entry.status)}
-                </span>
-                <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-400">
-                  {label(ARCHIVE_REASON_OPTIONS, "archiveReason", entry.reason)}
-                </span>
-                <span>
-                  {t("archivedAt")}: {formatDate(entry.archivedAt)}
-                </span>
-                <span>
-                  {t("archivedBy")}:{" "}
-                  {entry.archivedBy.displayName || entry.archivedBy.name}
-                </span>
-              </div>
-            </li>
-          ))}
+          {archived.map((entry) => {
+            const authors = parseArchivedAuthorNames(entry.authorNames);
+            return (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center gap-3 px-4 py-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{entry.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {authors.length > 0 ? `${authors.join(", ")} · ` : ""}
+                    {entry.publisher ? `${entry.publisher} · ` : ""}
+                    {entry.publicationYear ?? ""}
+                    {entry.condition
+                      ? ` · ${label(CONDITION_OPTIONS, "condition", entry.condition)}`
+                      : ""}
+                    {entry.acquisitionPriceMinor !== null
+                      ? ` · ${formatPriceMinor(entry.acquisitionPriceMinor)} лв.`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="rounded-full bg-muted px-2 py-0.5">
+                    {label(STATUS_OPTIONS, "status", entry.status)}
+                  </span>
+                  <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-700 dark:text-amber-400">
+                    {label(ARCHIVE_REASON_OPTIONS, "archiveReason", entry.reason)}
+                  </span>
+                  <span>
+                    {t("archivedAt")}: {formatDate(entry.archivedAt)}
+                  </span>
+                  <span>
+                    {t("archivedBy")}:{" "}
+                    {entry.archivedBy.displayName || entry.archivedBy.name}
+                  </span>
+                  <form action={restoreArchivedBook}>
+                    <input type="hidden" name="id" value={entry.id} />
+                    <input type="hidden" name="locale" value={locale} />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1.5 text-xs font-medium text-foreground hover:bg-muted"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {t("restore")}
+                    </button>
+                  </form>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

@@ -214,7 +214,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 
 ### Archive
 * List of all archived copies with their snapshot data, reason, and archive date.
-* View-only in Phase 1 (no restore-from-archive, no deletion).
+* **Restore:** Each archived record has a Restore action that recreates the book in the active library from the snapshot (including metadata, cover, status, and archived author names) and removes the archive entry. Restored `FOR_SALE` books are attached to a sell/exchange group.
 
 ### Authors
 * **Overview:** List all authors (searchable by primary name and aliases).
@@ -272,7 +272,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Cover Photos:** Stored in the server's configurable images directory (`IMAGES_DIR`, default `./data/images`); the database stores only the relative path (`coverPath`).
 * **Gallery Images:** Same storage, referenced via `BookImage` (multiple per book).
 * **Processing & Export:** Images are saved without compression and are excluded from CSV exports.
-* **Archive:** `ArchivedBook` retains the snapshot paths; files are kept on disk (no orphan cleanup in Phase 1).
+* **Archive:** `ArchivedBook` retains the snapshot paths; files are kept on disk (no orphan cleanup in Phase 1). Restoring reuses the stored files.
 
 ---
 

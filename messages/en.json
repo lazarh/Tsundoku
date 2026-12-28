@@ -260,7 +260,7 @@
     "createdAt": "Added on",
     "createdBy": "Added by",
     "archiveTitle": "Archive book",
-    "archiveDescription": "Archiving copies the record into the archive and removes it from the active library. This cannot be undone.",
+    "archiveDescription": "Archiving copies the record into the archive and removes it from the active library. You can restore it later from the Archive page.",
     "archiveReason": "Reason",
     "archiveAction": "Archive",
     "archiveConfirm": "Archive this book? The record will move to the archive.",
@@ -405,7 +405,8 @@
     "archivedAt": "Archived on",
     "archivedBy": "Archived by",
     "originalStatus": "Status",
-    "count": "{count} archived records"
+    "count": "{count} archived records",
+    "restore": "Restore"
   },
   "settings": {
     "title": "Settings",
