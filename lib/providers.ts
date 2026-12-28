@@ -1,5 +1,6 @@
 import { LANGUAGE_CODES } from "@/lib/languages";
 import { lookupAiByIsbn, lookupAiByTitle } from "@/lib/metadata-ai";
+import type { UsageContext } from "@/lib/usage";
 
 export type MetadataSource = "openlibrary" | "googlebooks" | "serper";
 
@@ -223,10 +224,10 @@ async function openLibraryByTitle(query: string): Promise<MetadataResult[]> {
  */
 export async function lookupByIsbn(
   isbn: string,
-  options?: { locale?: string; mode?: MetadataMode },
+  options?: { locale?: string; mode?: MetadataMode; usage?: UsageContext },
 ): Promise<MetadataResult[]> {
   if (options?.mode !== "google") {
-    const ai = await lookupAiByIsbn(isbn, options?.locale);
+    const ai = await lookupAiByIsbn(isbn, options?.locale, options?.usage);
     if (ai.length > 0) return ai;
   }
 
@@ -252,10 +253,10 @@ function mergeTitleResults(groups: MetadataResult[][]): MetadataResult[] {
 /** Title lookup: Serper + OpenAI when selected, otherwise Google + Open Library. */
 export async function lookupByTitle(
   query: string,
-  options?: { locale?: string; mode?: MetadataMode },
+  options?: { locale?: string; mode?: MetadataMode; usage?: UsageContext },
 ): Promise<MetadataResult[]> {
   if (options?.mode !== "google") {
-    const ai = await lookupAiByTitle(query, options?.locale);
+    const ai = await lookupAiByTitle(query, options?.locale, options?.usage);
     if (ai.length >= MAX_TITLE_RESULTS) {
       return ai.slice(0, MAX_TITLE_RESULTS);
     }

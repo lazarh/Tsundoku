@@ -26,6 +26,10 @@ test("family owner can clean up all books after confirming", async ({
   await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
 
   await page.goto("/profile");
+  await expect(
+    page.getByRole("heading", { name: "AI usage" }),
+  ).toBeVisible();
+  await expect(page.getByText("No queries yet.")).toBeVisible();
   const deleteButton = page.getByRole("button", { name: "Delete all books" });
   await expect(deleteButton).toBeEnabled();
 

@@ -6,6 +6,7 @@ import {
   sanitizeAiMetadataList,
   type AiMetadata,
 } from "@/lib/ai-metadata-schema";
+import { logUsageCall, type UsageContext } from "@/lib/usage";
 import type { MetadataResult } from "@/lib/providers";
 
 const SERPER_ENDPOINT = "https://google.serper.dev";
@@ -44,6 +45,7 @@ async function serperRequest<T>(
   path: "search" | "images",
   query: string,
   locale?: string,
+  usage?: UsageContext,
   num = 8,
 ): Promise<T> {
   const key = serperKey();
@@ -63,6 +65,8 @@ async function serperRequest<T>(
     }),
     signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
   });
+
+  await logUsageCall(usage, { provider: "serper", operation: path });
 
   if (!response.ok) {
     throw new Error(`Serper ${path} responded ${response.status}`);
@@ -209,10 +213,12 @@ function parseJsonContent(content: string): unknown {
 async function requestCompletion(
   key: string,
   messages: ChatMessage[],
+  usage?: UsageContext,
 ): Promise<string | undefined> {
   const baseUrl = (
     process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
 
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
@@ -221,7 +227,7 @@ async function requestCompletion(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+      model,
       temperature: 0.1,
       response_format: { type: "json_object" },
       messages,
@@ -235,7 +241,22 @@ async function requestCompletion(
 
   const payload = (await response.json()) as {
     choices?: { message?: { content?: string } }[];
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+    };
   };
+
+  await logUsageCall(usage, {
+    provider: "openai",
+    operation: "chat",
+    model,
+    inputTokens: payload.usage?.prompt_tokens,
+    outputTokens: payload.usage?.completion_tokens,
+    totalTokens: payload.usage?.total_tokens,
+  });
+
   return payload.choices?.[0]?.message?.content;
 }
 
@@ -245,6 +266,7 @@ async function extractMetadata(
   locale: string | undefined,
   search: SerperSearchResponse,
   images: SerperImagesResponse,
+  usage?: UsageContext,
 ): Promise<AiMetadata | undefined> {
   const key = openAiKey();
   if (!key) return undefined;
@@ -271,7 +293,7 @@ async function extractMetadata(
   ];
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const content = await requestCompletion(key, messages);
+    const content = await requestCompletion(key, messages, usage);
     if (!content) return undefined;
 
     const raw = parseJsonContent(content);
@@ -300,6 +322,7 @@ async function extractMetadataList(
   locale: string | undefined,
   search: SerperSearchResponse,
   images: SerperImagesResponse,
+  usage?: UsageContext,
 ): Promise<AiMetadata[] | undefined> {
   const key = openAiKey();
   if (!key) return undefined;
@@ -320,7 +343,7 @@ async function extractMetadataList(
   ];
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const content = await requestCompletion(key, messages);
+    const content = await requestCompletion(key, messages, usage);
     if (!content) return undefined;
 
     const raw = parseJsonContent(content);
@@ -403,6 +426,7 @@ function toResult(ai: AiMetadata, isbn?: string): MetadataResult {
 export async function lookupAiByIsbn(
   isbn: string,
   locale?: string,
+  usage?: UsageContext,
 ): Promise<MetadataResult[]> {
   if (!isAiMetadataConfigured()) return [];
 
@@ -417,11 +441,23 @@ export async function lookupAiByIsbn(
       locale === "bg" ? "корица книга" : "book cover"
     }`;
     const [search, images] = await Promise.all([
-      serperRequest<SerperSearchResponse>("search", normalized, locale),
-      serperRequest<SerperImagesResponse>("images", imageQuery, locale),
+      serperRequest<SerperSearchResponse>("search", normalized, locale, usage),
+      serperRequest<SerperImagesResponse>(
+        "images",
+        imageQuery,
+        locale,
+        usage,
+      ),
     ]);
 
-    const ai = await extractMetadata(normalized, null, locale, search, images);
+    const ai = await extractMetadata(
+      normalized,
+      null,
+      locale,
+      search,
+      images,
+      usage,
+    );
     if (!ai) return [];
 
     const results = [toResult(ai, normalized)];
@@ -439,6 +475,7 @@ export async function lookupAiByIsbn(
 export async function lookupAiByTitle(
   query: string,
   locale?: string,
+  usage?: UsageContext,
 ): Promise<MetadataResult[]> {
   if (!isAiMetadataConfigured()) return [];
 
@@ -454,11 +491,29 @@ export async function lookupAiByTitle(
       locale === "bg" ? "корица книга" : "book cover"
     }`;
     const [search, images] = await Promise.all([
-      serperRequest<SerperSearchResponse>("search", query, locale, 20),
-      serperRequest<SerperImagesResponse>("images", imageQuery, locale, 10),
+      serperRequest<SerperSearchResponse>(
+        "search",
+        query,
+        locale,
+        usage,
+        20,
+      ),
+      serperRequest<SerperImagesResponse>(
+        "images",
+        imageQuery,
+        locale,
+        usage,
+        10,
+      ),
     ]);
 
-    const metadata = await extractMetadataList(query, locale, search, images);
+    const metadata = await extractMetadataList(
+      query,
+      locale,
+      search,
+      images,
+      usage,
+    );
     if (!metadata) return [];
 
     const results = metadata.map((ai) => {

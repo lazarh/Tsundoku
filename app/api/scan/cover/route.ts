@@ -9,6 +9,7 @@ import {
   type MetadataMode,
   type MetadataResult,
 } from "@/lib/providers";
+import { startUsageQuery } from "@/lib/usage";
 
 const MAX_COVER_BYTES = 8 * 1024 * 1024;
 
@@ -42,7 +43,13 @@ export async function POST(request: Request) {
     session.user.metadataMode === "google" ? "google" : "serper";
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const read = await readCoverMetadata(buffer, file.type);
+  const usage = await startUsageQuery({
+    userId: session.user.id,
+    familyId,
+    kind: "cover",
+    query: file.name || "Cover photo",
+  });
+  const read = await readCoverMetadata(buffer, file.type, usage);
 
   if (read.status === "failed") {
     return NextResponse.json({ error: "vision_failed" }, { status: 502 });
@@ -60,14 +67,14 @@ export async function POST(request: Request) {
       where: { familyId, isbn: extraction.isbn },
       select: { id: true, title: true },
     });
-    results = await lookupByIsbn(extraction.isbn, { locale, mode });
+    results = await lookupByIsbn(extraction.isbn, { locale, mode, usage });
   }
 
   if (results.length === 0 && extraction.title) {
     const query = extraction.authors[0]
       ? `${extraction.title} ${extraction.authors[0]}`
       : extraction.title;
-    results = await lookupByTitle(query, { locale, mode });
+    results = await lookupByTitle(query, { locale, mode, usage });
   }
 
   return NextResponse.json({

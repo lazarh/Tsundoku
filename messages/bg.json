@@ -561,5 +561,37 @@
     "noResults": "Няма съвпадащи книги.",
     "hint": "Започнете да пишете, за да търсите в каталога.",
     "clear": "Изчисти търсенето"
+  },
+  "usage": {
+    "title": "Използване на AI",
+    "subtitle": "Консумация на Serper и OpenAI за вашия акаунт. Заявките към Google Books и Open Library са безплатни и не се отчитат тук. Обобщението е за цялото време; дневникът показва последните 50 заявки.",
+    "totalTokens": "Общо токени",
+    "promptCompletion": "{input} вход / {output} изход",
+    "openAiRequests": "Заявки към OpenAI",
+    "serperRequests": "Заявки към Serper",
+    "serperBreakdown": "{search} търсения / {images} изображения",
+    "byModel": "По модел",
+    "modelUsage": "{calls} заявки · {tokens} токена",
+    "logTitle": "Дневник на заявките",
+    "logEmpty": "Все още няма заявки. Търсенията на метаданни и сканираните корици ще се показват тук.",
+    "queryTokens": "{tokens} токена",
+    "noCalls": "Без външни заявки (кеш или безплатен източник).",
+    "tokenBreakdown": "{input} вход + {output} изход = {total} токена",
+    "oneRequest": "1 заявка",
+    "kinds": {
+      "isbn": "ISBN",
+      "title": "Заглавие",
+      "cover": "Корица"
+    },
+    "providers": {
+      "serper": "Serper",
+      "openai": "OpenAI"
+    },
+    "operations": {
+      "search": "търсене",
+      "images": "изображения",
+      "chat": "чат",
+      "vision": "зрение"
+    }
   }
 }

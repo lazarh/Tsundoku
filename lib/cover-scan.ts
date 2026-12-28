@@ -4,6 +4,7 @@ import {
   parseCoverExtraction,
   type CoverExtraction,
 } from "@/lib/ai-metadata-schema";
+import { logUsageCall, type UsageContext } from "@/lib/usage";
 
 const COVER_TIMEOUT_MS = 30_000;
 const CACHE_VERSION = 1;
@@ -92,6 +93,7 @@ async function writeCachedExtraction(
 export async function readCoverMetadata(
   buffer: Buffer,
   mimeType: string,
+  usage?: UsageContext,
 ): Promise<CoverReadResult> {
   const key = openAiKey();
   if (!key) return { status: "failed" };
@@ -105,6 +107,7 @@ export async function readCoverMetadata(
   const baseUrl = (
     process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
+  const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
 
   try {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -114,7 +117,7 @@ export async function readCoverMetadata(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
+        model,
         temperature: 0.1,
         response_format: { type: "json_object" },
         messages: [
@@ -147,7 +150,22 @@ export async function readCoverMetadata(
 
     const payload = (await response.json()) as {
       choices?: { message?: { content?: string } }[];
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+      };
     };
+
+    await logUsageCall(usage, {
+      provider: "openai",
+      operation: "vision",
+      model,
+      inputTokens: payload.usage?.prompt_tokens,
+      outputTokens: payload.usage?.completion_tokens,
+      totalTokens: payload.usage?.total_tokens,
+    });
+
     const content = payload.choices?.[0]?.message?.content;
     if (!content) return { status: "failed" };
 

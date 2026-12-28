@@ -8,10 +8,11 @@ import {
   lookupByTitle,
   type MetadataMode,
 } from "@/lib/providers";
+import { startUsageQuery } from "@/lib/usage";
 
 export async function GET(request: Request) {
   const { session, familyId } = await getFamilyContext();
-  if (!familyId) {
+  if (!session || !familyId) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
 
   const aiConfigured = isAiMetadataConfigured();
   const mode: MetadataMode =
-    !aiConfigured || session?.user?.metadataMode === "google"
+    !aiConfigured || session.user.metadataMode === "google"
       ? "google"
       : "serper";
 
@@ -29,7 +30,13 @@ export async function GET(request: Request) {
     if (query.length < 2) {
       return NextResponse.json({ error: "invalid" }, { status: 400 });
     }
-    const results = await lookupByTitle(query, { locale, mode });
+    const usage = await startUsageQuery({
+      userId: session.user.id,
+      familyId,
+      kind: "title",
+      query,
+    });
+    const results = await lookupByTitle(query, { locale, mode, usage });
     return NextResponse.json({ results });
   }
 
@@ -48,6 +55,12 @@ export async function GET(request: Request) {
     select: { id: true, title: true },
   });
 
-  const results = await lookupByIsbn(isbn, { locale, mode });
+  const usage = await startUsageQuery({
+    userId: session.user.id,
+    familyId,
+    kind: "isbn",
+    query: isbn,
+  });
+  const results = await lookupByIsbn(isbn, { locale, mode, usage });
   return NextResponse.json({ isbn, duplicate, results });
 }

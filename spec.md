@@ -239,6 +239,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 
 ### User Profile
 * Editable display name and basic personal statistics (e.g., items added by the user).
+* **AI usage:** Per-user all-time totals of OpenAI tokens (prompt/completion, grouped by model) and Serper requests (search/images), plus a log of the latest 50 lookup queries with each call split by provider, operation, model and token cost. Cached/free-fallback lookups are logged with no external calls. Serper and OpenAI calls are attributed to the signed-in user who triggered the lookup or cover scan.
 
 ---
 

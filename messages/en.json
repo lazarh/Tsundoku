@@ -561,5 +561,37 @@
     "noResults": "No matching books.",
     "hint": "Start typing to search the catalogue.",
     "clear": "Clear search"
+  },
+  "usage": {
+    "title": "AI usage",
+    "subtitle": "Serper and OpenAI consumption for your account. Google Books and Open Library calls are free and not counted here. Totals cover all time; the log shows the latest 50 queries.",
+    "totalTokens": "Total tokens",
+    "promptCompletion": "{input} prompt / {output} completion",
+    "openAiRequests": "OpenAI requests",
+    "serperRequests": "Serper requests",
+    "serperBreakdown": "{search} search / {images} images",
+    "byModel": "By model",
+    "modelUsage": "{calls} calls · {tokens} tokens",
+    "logTitle": "Query log",
+    "logEmpty": "No queries yet. Metadata lookups and cover scans will appear here.",
+    "queryTokens": "{tokens} tokens",
+    "noCalls": "No external calls (cache hit or free fallback).",
+    "tokenBreakdown": "{input} in + {output} out = {total} tokens",
+    "oneRequest": "1 request",
+    "kinds": {
+      "isbn": "ISBN",
+      "title": "Title",
+      "cover": "Cover"
+    },
+    "providers": {
+      "serper": "Serper",
+      "openai": "OpenAI"
+    },
+    "operations": {
+      "search": "search",
+      "images": "images",
+      "chat": "chat",
+      "vision": "vision"
+    }
   }
 }

@@ -29,6 +29,7 @@ model User {
   // Tsundoku domain
   createdBooks  Book[]
   archivedBooks ArchivedBook[]
+  usageQueries  UsageQuery[]
 
   @@unique([email])
   @@map("user")
@@ -434,4 +435,37 @@ model MetadataCache {
   updatedAt DateTime @updatedAt
 
   @@map("metadata_cache")
+}
+
+/// Per-user external API usage: one row per lookup/search query.
+model UsageQuery {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId  String?
+  kind      String
+  query     String
+  createdAt DateTime    @default(now())
+  calls     UsageCall[]
+
+  @@index([userId, createdAt])
+  @@map("usage_query")
+}
+
+/// Individual billed call within a UsageQuery (Serper request or OpenAI model call).
+model UsageCall {
+  id           String     @id @default(cuid())
+  queryId      String
+  query        UsageQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  provider     String
+  operation    String
+  model        String?
+  inputTokens  Int        @default(0)
+  outputTokens Int        @default(0)
+  totalTokens  Int        @default(0)
+  createdAt    DateTime   @default(now())
+
+  @@index([queryId])
+  @@index([provider, model])
+  @@map("usage_call")
 }
