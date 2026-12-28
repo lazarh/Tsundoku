@@ -106,7 +106,7 @@ function SlotRow({
           {availableBooks.length > 0 && (
             <form
               action={assignBookToSlot}
-              className="flex flex-wrap items-center gap-1"
+              className="flex w-full flex-wrap items-center gap-2"
             >
               <input type="hidden" name="seriesId" value={seriesId} />
               <input type="hidden" name="slotId" value={slot.id} />
@@ -115,11 +115,11 @@ function SlotRow({
                 name="bookId"
                 books={availableBooks}
                 label={t("selectBook")}
-                className="w-56 max-w-full"
+                className="min-w-56 flex-1"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1.5 text-xs font-medium text-primary-foreground"
+                className="inline-flex items-center gap-1 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
               >
                 <Plus className="h-3.5 w-3.5" />
                 {t("addBook")}
