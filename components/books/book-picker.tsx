@@ -2,10 +2,37 @@
 
 import { Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { searchBooks, type BookSearchItem } from "@/lib/book-search";
 
 export type BookOption = BookSearchItem;
+
+const MENU_MAX_HEIGHT = 256;
+
+type MenuPosition = {
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+};
+
+function computeMenuPosition(
+  rect: DOMRect,
+  viewportHeight: number,
+): MenuPosition {
+  const availableBelow = viewportHeight - rect.bottom - 8;
+  const availableAbove = rect.top - 8;
+  const openAbove = availableBelow < 200 && availableAbove > availableBelow;
+  const available = Math.max(
+    120,
+    openAbove ? availableAbove : availableBelow,
+  );
+  const maxHeight = Math.min(MENU_MAX_HEIGHT, available);
+  const top = openAbove ? rect.top - maxHeight - 4 : rect.bottom + 4;
+
+  return { top, left: rect.left, width: rect.width, maxHeight };
+}
 
 export function BookPicker({
   name,
@@ -20,10 +47,12 @@ export function BookPicker({
 }) {
   const t = useTranslations("bookPicker");
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
 
   const matches = useMemo(
     () => searchBooks(books, query).slice(0, 40),
@@ -33,6 +62,38 @@ export function BookPicker({
   const selected = selectedId
     ? (books.find((book) => book.id === selectedId) ?? null)
     : null;
+
+  useEffect(() => {
+    if (!open) return;
+
+    function reposition() {
+      const input = inputRef.current;
+      if (!input) return;
+      setMenuPosition(
+        computeMenuPosition(
+          input.getBoundingClientRect(),
+          window.innerHeight,
+        ),
+      );
+    }
+
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
+    };
+  }, [open]);
+
+  function openMenu() {
+    const input = inputRef.current;
+    if (input) {
+      setMenuPosition(
+        computeMenuPosition(input.getBoundingClientRect(), window.innerHeight),
+      );
+    }
+    setOpen(true);
+  }
 
   function selectBook(book: BookOption) {
     setSelectedId(book.id);
@@ -44,16 +105,18 @@ export function BookPicker({
     setSelectedId(null);
     setQuery("");
     setActiveIndex(0);
-    setOpen(true);
+    openMenu();
+    inputRef.current?.focus();
   }
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={className}>
       <input type="hidden" name={name} value={selected?.id ?? ""} />
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
+          ref={inputRef}
           type="text"
           role="combobox"
           aria-label={label}
@@ -72,18 +135,20 @@ export function BookPicker({
             setQuery(event.target.value);
             setSelectedId(null);
             setActiveIndex(0);
-            setOpen(true);
+            openMenu();
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={openMenu}
           onBlur={() => {
             window.setTimeout(() => setOpen(false), 120);
           }}
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
               event.preventDefault();
-              setOpen(true);
+              openMenu();
               setActiveIndex((index) =>
-                matches.length === 0 ? 0 : Math.min(index + 1, matches.length - 1),
+                matches.length === 0
+                  ? 0
+                  : Math.min(index + 1, matches.length - 1),
               );
             } else if (event.key === "ArrowUp") {
               event.preventDefault();
@@ -113,41 +178,52 @@ export function BookPicker({
         )}
       </div>
 
-      {open && (
-        <ul
-          id={listId}
-          role="listbox"
-          className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-md border border-border bg-card p-1 shadow-lg"
-        >
-          {matches.length === 0 ? (
-            <li className="px-2 py-2 text-xs text-muted-foreground">
-              {query.trim() ? t("noResults") : t("hint")}
-            </li>
-          ) : (
-            matches.map((book, index) => (
-              <li
-                key={book.id}
-                id={`${listId}-${book.id}`}
-                role="option"
-                aria-selected={book.id === selectedId}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectBook(book)}
-                onMouseEnter={() => setActiveIndex(index)}
-                className={`cursor-pointer rounded px-2 py-1.5 text-sm ${
-                  index === activeIndex ? "bg-muted" : ""
-                }`}
-              >
-                <span className="block truncate font-medium">
-                  {book.title}
-                </span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {[book.authors, book.isbn].filter(Boolean).join(" · ")}
-                </span>
+      {open &&
+        menuPosition &&
+        createPortal(
+          <ul
+            id={listId}
+            role="listbox"
+            style={{
+              position: "fixed",
+              top: menuPosition.top,
+              left: menuPosition.left,
+              width: menuPosition.width,
+              maxHeight: menuPosition.maxHeight,
+              zIndex: 100,
+            }}
+            className="overflow-auto rounded-md border border-border bg-card p-1 shadow-lg"
+          >
+            {matches.length === 0 ? (
+              <li className="px-2 py-2 text-xs text-muted-foreground">
+                {query.trim() ? t("noResults") : t("hint")}
               </li>
-            ))
-          )}
-        </ul>
-      )}
+            ) : (
+              matches.map((book, index) => (
+                <li
+                  key={book.id}
+                  id={`${listId}-${book.id}`}
+                  role="option"
+                  aria-selected={book.id === selectedId}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => selectBook(book)}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={`cursor-pointer rounded px-2 py-1.5 text-sm ${
+                    index === activeIndex ? "bg-muted" : ""
+                  }`}
+                >
+                  <span className="block truncate font-medium">
+                    {book.title}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {[book.authors, book.isbn].filter(Boolean).join(" · ")}
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>,
+          document.body,
+        )}
     </div>
   );
 }
