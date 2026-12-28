@@ -58,7 +58,7 @@ export default async function WishlistDetailPage({
     prisma.book.findMany({
       where: {
         familyId,
-        status: "WISHLIST",
+        status: { in: ["CATALOGUE", "WISHLIST"] },
         wishlistItems: { none: { listId: list.id } },
       },
       orderBy: { title: "asc" },

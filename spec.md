@@ -199,10 +199,11 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Detail View:** Ordered list of slots (owned books + empty placeholders). Supports adding a book to a slot via the searchable fuzzy book picker, removing a book (slot reverts to placeholder), drag-and-drop reordering of slots, and updating `totalBooks` (auto-adjusting slots). Rename and delete sections match Collections.
 
 ### To Acquire (Wishlist)
-* **Overview:** Create, delete, or rename wishlists.
-* **Detail View:** List of books; add book (full record); archive book (with confirmation); rename list.
-* **Promotion:** Promote a wishlist book directly to `CATALOGUE`: flips `status`, removes it from its wishlist(s), and offers collection/series assignment.
-* **Membership rules:** A `WISHLIST` book may belong to 0..n wishlists; wishlists only contain `WISHLIST` books. A wishlist book in no list is "unlisted" (visible under To Acquire).
+* **Overview:** Create, rename or delete wishlists; cards show book counts.
+* **Detail View:** List of books; add an existing book through the searchable fuzzy picker (catalogue books or wishlist books not yet in this list); remove from list; promote a book to the catalogue; rename/delete list (danger zone).
+* **Add New Book:** Search by ISBN or title using the existing Serper + AI / Google Books lookup pipeline (with results list and "Use"), opening the review form prefilled with metadata — or choose "Enter manually" for the full blank book form. Saved books are attached to the wishlist as `WISHLIST`.
+* **Promotion:** Promote a wishlist book directly to `CATALOGUE`: flips `status`, removes it from its wishlist(s), and offers collection assignment.
+* **Membership rules:** A `WISHLIST` book may belong to 0..n wishlists. Adding an existing `CATALOGUE` book to a wishlist sets its status to `WISHLIST`; removing it from its last list (or deleting that list) returns it to `CATALOGUE`. Books created as `WISHLIST` stay `WISHLIST` (unlisted) when removed from a list.
 
 ### To Sell / Exchange
 * **Groups:** Books are organised into sell/exchange groups with two defaults created lazily per family — "To sell" and "To exchange" (localised on first creation). Users can create, rename and delete additional groups like collections/series.

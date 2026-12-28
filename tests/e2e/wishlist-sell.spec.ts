@@ -30,8 +30,45 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
   await page.getByRole("link", { name: "Add new book" }).click();
   await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+\/new$/);
 
-  await page.getByLabel(/^Title/).fill("Dune Messiah");
-  await page.getByLabel("Author(s)").fill("Frank Herbert");
+  // Lookup by ISBN uses the Serper + AI pipeline (mocked here).
+  await page.route("**/api/scan/lookup*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("isbn") === "9780306406157") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          isbn: "9780306406157",
+          duplicate: null,
+          results: [
+            {
+              source: "serper",
+              title: "Dune Messiah",
+              authors: ["Frank Herbert"],
+              publisher: "Chilton",
+              publicationYear: 1969,
+              languageCode: "en",
+              numPages: 320,
+              isbn: "9780306406157",
+            },
+          ],
+        }),
+      });
+    } else {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ results: [] }),
+      });
+    }
+  });
+
+  await page.getByPlaceholder("ISBN").fill("9780306406157");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("Dune Messiah")).toBeVisible();
+  await page.getByRole("button", { name: "Use", exact: true }).click();
+  await expect(page.getByLabel(/^Title/)).toHaveValue("Dune Messiah");
+  await expect(page.getByLabel("Author(s)")).toHaveValue("Frank Herbert");
   await page.getByRole("button", { name: "Save book" }).click();
 
   await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+$/);
@@ -47,6 +84,32 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Dune Messiah", exact: true }),
+  ).toBeVisible();
+});
+
+test("catalogue book can be added to a wishlist list", async ({ page }) => {
+  await registerAndCreateFamily(page, "wishlist-add");
+
+  await page.getByRole("link", { name: "Catalogue", exact: true }).click();
+  await page.getByRole("link", { name: "Add book" }).click();
+  await page.getByLabel(/^Title/).fill("Wishlist From Catalogue");
+  await page.getByLabel("Author(s)").fill("Wishlist Author");
+  await page.getByRole("button", { name: "Save book" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Wishlist From Catalogue" }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "To Acquire", exact: true }).click();
+  await page.getByPlaceholder("Wishlist name").fill("Maybe");
+  await page.getByRole("button", { name: "Create wishlist" }).click();
+  await page.getByRole("link", { name: /^Maybe / }).click();
+  await expect(page).toHaveURL(/\/to-acquire\/[a-z0-9]+$/);
+
+  await page.getByLabel("Select a book").fill("wishlist from");
+  await page.getByRole("option", { name: /Wishlist From Catalogue/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Wishlist From Catalogue", exact: true }),
   ).toBeVisible();
 });
 

@@ -46,7 +46,9 @@ export async function GET() {
       }),
       prisma.wishlistList.findMany({
         where: { familyId },
-        include: { items: { select: { bookId: true } } },
+        include: {
+          items: { select: { bookId: true, fromCatalogue: true } },
+        },
       }),
       prisma.archivedBook.findMany({ where: { familyId } }),
       prisma.sellGroup.findMany({

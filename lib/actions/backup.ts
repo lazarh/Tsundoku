@@ -64,7 +64,7 @@ type BackupPayload = {
     id: string;
     name: string;
     createdAt: string;
-    items: { bookId: string }[];
+    items: { bookId: string; fromCatalogue?: boolean }[];
   }[];
   sellGroups?: {
     id: string;
@@ -262,7 +262,10 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             name: wishlist.name,
             createdAt: toDate(wishlist.createdAt) ?? new Date(),
             items: {
-              create: wishlist.items.map((item) => ({ bookId: item.bookId })),
+              create: wishlist.items.map((item) => ({
+                bookId: item.bookId,
+                fromCatalogue: item.fromCatalogue ?? false,
+              })),
             },
           },
         });

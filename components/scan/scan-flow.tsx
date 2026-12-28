@@ -4,32 +4,15 @@ import { Camera, Flashlight, FlashlightOff, ImageUp, Loader2, RotateCcw, Search,
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import { BookForm, type BookFormInitial } from "@/components/books/book-form";
+import { BookForm } from "@/components/books/book-form";
 import { ConfirmSubmitButton } from "@/components/confirm-submit";
 import {
   createScannedBooks,
   type ScanBulkState,
   type ScannedBookInput,
 } from "@/lib/actions/scan";
+import { bookFormInitialFrom as initialFrom, type BookLookupResult } from "@/lib/book-mapping";
 import { normalizeIsbn } from "@/lib/isbn";
-
-type ScanResult = {
-  source: "openlibrary" | "googlebooks" | "serper";
-  title: string;
-  subtitle?: string;
-  authors: string[];
-  publisher?: string;
-  placeOfPublication?: string;
-  publicationYear?: number;
-  isbn?: string;
-  languageCode?: string;
-  numPages?: number;
-  dimensions?: string;
-  genre?: string;
-  notes?: string;
-  listPriceMinor?: number;
-  coverUrl?: string;
-};
 
 type Duplicate = { id: string; title: string };
 type QueueStatus = "loading" | "ready" | "none" | "duplicate" | "error";
@@ -45,7 +28,7 @@ type QueueItem = {
   id: string;
   isbn: string;
   status: QueueStatus;
-  results: ScanResult[];
+  results: BookLookupResult[];
   duplicate?: Duplicate;
 };
 
@@ -56,28 +39,6 @@ type TorchCapabilities = MediaTrackCapabilities & {
   focusMode?: string[];
   exposureMode?: string[];
 };
-
-function initialFrom(isbn: string, result?: ScanResult): BookFormInitial {
-  return {
-    title: result?.title ?? "",
-    subtitle: result?.subtitle,
-    authorsText: result?.authors?.join(", ") ?? "",
-    isbn: result?.isbn ?? isbn,
-    publisher: result?.publisher,
-    placeOfPublication: result?.placeOfPublication,
-    publicationYear: result?.publicationYear ?? null,
-    numPages: result?.numPages ?? null,
-    dimensions: result?.dimensions,
-    genre: result?.genre,
-    notes: result?.notes,
-    listPriceMinor: result?.listPriceMinor ?? null,
-    languageCode:
-      result?.languageCode ??
-      (isbn.startsWith("978954") || isbn.startsWith("978619") ? "bg" : "en"),
-    coverUrl: result?.coverUrl,
-    status: "CATALOGUE",
-  };
-}
 
 export function ScanFlow({
   locale,
@@ -116,7 +77,7 @@ export function ScanFlow({
   const [reviewing, setReviewing] = useState<QueueItem | null>(null);
   const [prefill, setPrefill] = useState<{
     isbn: string;
-    result?: ScanResult;
+    result?: BookLookupResult;
     itemId?: string;
   } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -145,7 +106,7 @@ export function ScanFlow({
   const [searchMode, setSearchMode] = useState<"isbn" | "title">("isbn");
   const [searchQuery, setSearchQuery] = useState("");
   const [searching, setSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<ScanResult[] | null>(null);
+  const [searchResults, setSearchResults] = useState<BookLookupResult[] | null>(null);
   const [searchDuplicate, setSearchDuplicate] = useState<Duplicate | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
@@ -153,7 +114,7 @@ export function ScanFlow({
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
-  const [coverResults, setCoverResults] = useState<ScanResult[] | null>(null);
+  const [coverResults, setCoverResults] = useState<BookLookupResult[] | null>(null);
   const [coverExtraction, setCoverExtraction] = useState<CoverExtraction | null>(
     null,
   );
@@ -167,7 +128,7 @@ export function ScanFlow({
       if (!response.ok) throw new Error();
       const data = (await response.json()) as {
         duplicate: Duplicate | null;
-        results: ScanResult[];
+        results: BookLookupResult[];
       };
       setQueue((previous) =>
         previous.map((item) =>
@@ -427,7 +388,7 @@ export function ScanFlow({
         if (!response.ok) throw new Error();
         const data = (await response.json()) as {
           duplicate: Duplicate | null;
-          results: ScanResult[];
+          results: BookLookupResult[];
         };
         setSearchDuplicate(data.duplicate ?? null);
         setSearchResults(data.results);
@@ -439,7 +400,7 @@ export function ScanFlow({
           `/api/scan/lookup?q=${encodeURIComponent(searchQuery)}&lang=${encodeURIComponent(locale)}`,
         );
         if (!response.ok) throw new Error();
-        const data = (await response.json()) as { results: ScanResult[] };
+        const data = (await response.json()) as { results: BookLookupResult[] };
         setSearchResults(data.results);
         if (data.results.length === 0) setSearchError(t("noResults"));
       }
@@ -472,7 +433,7 @@ export function ScanFlow({
     setCoverDuplicate(null);
   }
 
-  function applyResult(result: ScanResult, isbn: string, itemId?: string) {
+  function applyResult(result: BookLookupResult, isbn: string, itemId?: string) {
     stopCamera();
     resetCover();
     setPrefill({ isbn: result.isbn ?? isbn, result, itemId });
@@ -540,7 +501,7 @@ export function ScanFlow({
         error?: string;
         extraction?: CoverExtraction;
         duplicate?: Duplicate | null;
-        results?: ScanResult[];
+        results?: BookLookupResult[];
       } | null;
 
       if (!response.ok) {
@@ -652,7 +613,7 @@ export function ScanFlow({
     );
   }
 
-  const resultList = (results: ScanResult[], isbn: string, itemId?: string) => (
+  const resultList = (results: BookLookupResult[], isbn: string, itemId?: string) => (
     <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
       {results.map((result, index) => (
         <li

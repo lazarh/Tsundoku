@@ -51,12 +51,35 @@ export async function deleteWishlist(formData: FormData): Promise<void> {
 
   const list = await prisma.wishlistList.findFirst({
     where: { id, familyId },
-    select: { id: true },
+    include: {
+      items: { where: { fromCatalogue: true }, select: { bookId: true } },
+    },
   });
 
   if (!list) return;
 
-  await prisma.wishlistList.delete({ where: { id: list.id } });
+  const restoreIds = list.items.map((item) => item.bookId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.wishlistList.delete({ where: { id: list.id } });
+
+    if (restoreIds.length > 0) {
+      const remaining = await tx.wishlistItem.findMany({
+        where: { bookId: { in: restoreIds } },
+        select: { bookId: true },
+      });
+      const stillListed = new Set(remaining.map((item) => item.bookId));
+      const toRestore = restoreIds.filter((bookId) => !stillListed.has(bookId));
+
+      if (toRestore.length > 0) {
+        await tx.book.updateMany({
+          where: { id: { in: toRestore }, familyId, status: "WISHLIST" },
+          data: { status: "CATALOGUE" },
+        });
+      }
+    }
+  });
+
   revalidatePath("/", "layout");
   redirect(
     localePath(String(formData.get("locale") ?? "en"), "/to-acquire"),
@@ -77,17 +100,39 @@ export async function addBookToWishlist(formData: FormData): Promise<void> {
       select: { id: true },
     }),
     prisma.book.findFirst({
-      where: { id: bookId, familyId, status: "WISHLIST" },
-      select: { id: true },
+      where: {
+        id: bookId,
+        familyId,
+        status: { in: ["CATALOGUE", "WISHLIST"] },
+      },
+      select: { id: true, status: true },
     }),
   ]);
 
   if (!list || !book) return;
 
-  await prisma.wishlistItem.upsert({
-    where: { listId_bookId: { listId: list.id, bookId: book.id } },
-    create: { listId: list.id, bookId: book.id },
-    update: {},
+  let fromCatalogue = book.status === "CATALOGUE";
+  if (!fromCatalogue) {
+    const origin = await prisma.wishlistItem.findFirst({
+      where: { bookId: book.id, fromCatalogue: true },
+      select: { bookId: true },
+    });
+    fromCatalogue = Boolean(origin);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    if (book.status === "CATALOGUE") {
+      await tx.book.update({
+        where: { id: book.id },
+        data: { status: "WISHLIST" },
+      });
+    }
+
+    await tx.wishlistItem.upsert({
+      where: { listId_bookId: { listId: list.id, bookId: book.id } },
+      create: { listId: list.id, bookId: book.id, fromCatalogue },
+      update: fromCatalogue ? { fromCatalogue: true } : {},
+    });
   });
 
   revalidatePath("/", "layout");
@@ -108,8 +153,25 @@ export async function removeBookFromWishlist(formData: FormData): Promise<void> 
 
   if (!list) return;
 
-  await prisma.wishlistItem.deleteMany({
+  const item = await prisma.wishlistItem.findFirst({
     where: { listId: list.id, bookId },
+    select: { fromCatalogue: true },
+  });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.wishlistItem.deleteMany({
+      where: { listId: list.id, bookId },
+    });
+
+    if (item?.fromCatalogue) {
+      const remaining = await tx.wishlistItem.count({ where: { bookId } });
+      if (remaining === 0) {
+        await tx.book.updateMany({
+          where: { id: bookId, familyId, status: "WISHLIST" },
+          data: { status: "CATALOGUE" },
+        });
+      }
+    }
   });
 
   revalidatePath("/", "layout");

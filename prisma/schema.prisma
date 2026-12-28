@@ -354,10 +354,11 @@ model WishlistList {
 }
 
 model WishlistItem {
-  listId String
-  list   WishlistList @relation(fields: [listId], references: [id], onDelete: Cascade)
-  bookId String
-  book   Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  listId        String
+  list          WishlistList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  bookId        String
+  book          Book         @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  fromCatalogue Boolean      @default(false)
 
   @@id([listId, bookId])
   @@index([bookId])

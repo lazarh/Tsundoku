@@ -354,7 +354,7 @@
     "empty": "No wishlists yet.",
     "bookCount": "{count} books",
     "newBook": "Add new book",
-    "addExisting": "Add an existing wishlist book",
+    "addExisting": "Add an existing book",
     "selectBook": "Select a book",
     "add": "Add",
     "remove": "Remove",
@@ -364,11 +364,14 @@
     "renameTitle": "Rename wishlist",
     "saveName": "Save name",
     "deleteWishlist": "Delete wishlist",
-    "deleteConfirm": "Delete this wishlist? The books stay in the wishlist status but are unlisted.",
+    "deleteConfirm": "Delete this wishlist? Books added from the catalogue return to the catalogue; other wishlist books stay unlisted.",
     "backToWishlists": "Back to wishlists",
     "notFound": "Wishlist not found.",
     "noBooks": "This wishlist is empty.",
-    "addedTo": "Added to {list}"
+    "addedTo": "Added to {list}",
+    "lookupTitle": "Find a book",
+    "lookupHelp": "Search by ISBN or title to identify the book with Serper + AI, then review and add it. You can also enter it manually.",
+    "backToSearch": "Back to search"
   },
   "sell": {
     "title": "To Sell/Exchange",

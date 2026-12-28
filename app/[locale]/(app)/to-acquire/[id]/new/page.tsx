@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
-import { BookForm } from "@/components/books/book-form";
+import { BookLookup } from "@/components/books/book-lookup";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
 
@@ -43,11 +43,10 @@ export default async function NewWishlistBookPage({
       <h1 className="text-2xl font-semibold tracking-tight">
         {t("newBook")} — {list.name}
       </h1>
-      <BookForm
+      <BookLookup
         locale={locale}
         collections={collections}
         listId={list.id}
-        defaultStatus="WISHLIST"
       />
     </div>
   );
