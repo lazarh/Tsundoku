@@ -14,6 +14,16 @@ import {
 import { archiveSchema, bookSchema } from "@/lib/validation";
 import { parseArchivedAuthorNames, serializeArchivedAuthorNames } from "@/lib/archive";
 import { resolveAuthorIds } from "@/lib/author-utils";
+import {
+  deleteUnreferencedCover,
+  diffBookSnapshots,
+  logBookChanges,
+  logBookCreated,
+  logBookEvent,
+  parseArchivedChangeLog,
+  serializeBookChanges,
+  snapshotBook,
+} from "@/lib/book-changes";
 import { ensureBookInSellGroup } from "@/lib/sell-groups";
 import { saveImageFromUrl, saveUploadedImage } from "@/lib/storage";
 
@@ -65,11 +75,40 @@ async function syncSellGroupForBook(
   locale: string,
   bookId: string,
   status: string,
+  userId: string,
 ): Promise<void> {
   if (status === "FOR_SALE") {
-    await ensureBookInSellGroup(familyId, locale, bookId);
+    const addedGroup = await ensureBookInSellGroup(familyId, locale, bookId);
+    if (addedGroup) {
+      await prisma.bookChange.create({
+        data: {
+          bookId,
+          userId,
+          action: "added",
+          field: "sellGroup",
+          after: addedGroup,
+        },
+      });
+    }
   } else {
-    await prisma.sellGroupItem.deleteMany({ where: { bookId } });
+    const items = await prisma.sellGroupItem.findMany({
+      where: { bookId },
+      include: { group: { select: { name: true } } },
+    });
+    if (items.length === 0) return;
+    await prisma.$transaction(async (tx) => {
+      await tx.sellGroupItem.deleteMany({ where: { bookId } });
+      await logBookChanges(tx, {
+        bookId,
+        userId,
+        changes: items.map((item) => ({
+          action: "removed",
+          field: "sellGroup",
+          before: item.group.name,
+          after: null,
+        })),
+      });
+    });
   }
 }
 
@@ -133,99 +172,159 @@ export async function saveBook(
   const data = parsed.data;
   const authorIds = await resolveAuthorIds(familyId, data.authorNames);
 
+  const existing = id
+    ? await prisma.book.findFirst({
+        where: { id, familyId },
+        include: {
+          authors: { include: { author: { select: { name: true } } } },
+          collections: { include: { collection: { select: { name: true } } } },
+        },
+      })
+    : null;
+  if (id && !existing) return { error: "notfound" };
+
   const coverUpload = formData.get("cover");
   const coverUrl = optionalString(formData.get("coverUrl"));
-  let coverPath: string | undefined;
+  const removeCover = String(formData.get("removeCover") ?? "") === "true";
+  let uploadedCoverPath: string | undefined;
 
   if (coverUpload instanceof File && coverUpload.size > 0) {
-    coverPath = (await saveUploadedImage(coverUpload)) ?? undefined;
+    uploadedCoverPath = (await saveUploadedImage(coverUpload)) ?? undefined;
   } else if (coverUrl) {
-    coverPath = (await saveImageFromUrl(coverUrl)) ?? undefined;
+    uploadedCoverPath = (await saveImageFromUrl(coverUrl)) ?? undefined;
+  }
+
+  let nextCoverPath: string | null | undefined = uploadedCoverPath;
+  if (nextCoverPath === undefined && removeCover && existing?.coverPath) {
+    nextCoverPath = null;
   }
 
   const collections = await prisma.collection.findMany({
     where: { familyId, id: { in: data.collectionIds } },
-    select: { id: true },
+    select: { id: true, name: true },
   });
 
   const scalars = {
     title: data.title,
-    subtitle: data.subtitle,
+    subtitle: data.subtitle ?? null,
     mediaType: data.mediaType,
-    edition: data.edition,
-    isbn: data.isbn,
-    issn: data.issn,
+    edition: data.edition ?? null,
+    isbn: data.isbn ?? null,
+    issn: data.issn ?? null,
     publicationYear: data.publicationYear,
     numPages: data.numPages,
-    dimensions: data.dimensions,
+    dimensions: data.dimensions ?? null,
     format: data.format,
-    publisher: data.publisher,
-    placeOfPublication: data.placeOfPublication,
-    genre: data.genre,
+    publisher: data.publisher ?? null,
+    placeOfPublication: data.placeOfPublication ?? null,
+    genre: data.genre ?? null,
     languageCode: data.languageCode,
-    languageOther: data.languageOther,
-    notes: data.notes,
+    languageOther: data.languageOther ?? null,
+    notes: data.notes ?? null,
     acquisitionDate: data.acquisitionDate,
     acquisitionPriceMinor: data.acquisitionPriceMinor,
     listPriceMinor: data.listPriceMinor,
     readStatus: data.readStatus,
     signed: data.signed,
     condition: data.condition,
-    conditionNotes: data.conditionNotes,
-    shelfLocation: data.shelfLocation,
+    conditionNotes: data.conditionNotes ?? null,
+    shelfLocation: data.shelfLocation ?? null,
     status: wishlist ? "WISHLIST" : data.status,
-    coverPath,
   };
 
   if (id) {
-    const existing = await prisma.book.findFirst({
-      where: { id, familyId },
-      select: { id: true },
-    });
+    const afterCoverPath =
+      nextCoverPath !== undefined ? nextCoverPath : existing!.coverPath;
 
-    if (!existing) return { error: "notfound" };
-
-    await prisma.book.update({
-      where: { id },
-      data: {
+    const changes = diffBookSnapshots(
+      snapshotBook({
+        ...existing!,
+        authors: existing!.authors.map((entry) => entry.author.name),
+        collections: existing!.collections.map((entry) => entry.collection.name),
+      }),
+      snapshotBook({
+        ...existing!,
         ...scalars,
-        authors: {
-          deleteMany: {},
-          create: authorIds.map((authorId) => ({ authorId })),
+        coverPath: afterCoverPath,
+        authors: data.authorNames,
+        collections: collections.map((collection) => collection.name),
+      }),
+    );
+
+    await prisma.$transaction(async (tx) => {
+      await tx.book.update({
+        where: { id },
+        data: {
+          ...scalars,
+          ...(nextCoverPath !== undefined ? { coverPath: nextCoverPath } : {}),
+          authors: {
+            deleteMany: {},
+            create: authorIds.map((authorId) => ({ authorId })),
+          },
+          collections: {
+            deleteMany: {},
+            create: collections.map((collection) => ({
+              collectionId: collection.id,
+            })),
+          },
         },
-        collections: {
-          deleteMany: {},
-          create: collections.map((collection) => ({
-            collectionId: collection.id,
-          })),
-        },
-      },
+      });
+
+      await logBookChanges(tx, {
+        bookId: id,
+        userId: session.user.id,
+        changes,
+      });
     });
 
-    await syncSellGroupForBook(familyId, locale, id, scalars.status);
+    await syncSellGroupForBook(
+      familyId,
+      locale,
+      id,
+      scalars.status,
+      session.user.id,
+    );
+
+    if (existing?.coverPath && existing.coverPath !== afterCoverPath) {
+      await deleteUnreferencedCover(existing.coverPath);
+    }
 
     revalidatePath("/", "layout");
     if (stayOnPage) return { ok: true, id };
     redirect(localePath(locale, `/catalogue/${id}`));
   }
 
-  const created = await prisma.book.create({
-    data: {
-      ...scalars,
-      familyId,
-      createdById: session.user.id,
-      authors: {
-        create: authorIds.map((authorId) => ({ authorId })),
+  const created = await prisma.$transaction(async (tx) => {
+    const book = await tx.book.create({
+      data: {
+        ...scalars,
+        coverPath: nextCoverPath ?? null,
+        familyId,
+        createdById: session.user.id,
+        authors: {
+          create: authorIds.map((authorId) => ({ authorId })),
+        },
+        collections: {
+          create: collections.map((collection) => ({
+            collectionId: collection.id,
+          })),
+        },
       },
-      collections: {
-        create: collections.map((collection) => ({
-          collectionId: collection.id,
-        })),
-      },
-    },
+    });
+    await logBookCreated(tx, {
+      bookId: book.id,
+      userId: session.user.id,
+    });
+    return book;
   });
 
-  await syncSellGroupForBook(familyId, locale, created.id, scalars.status);
+  await syncSellGroupForBook(
+    familyId,
+    locale,
+    created.id,
+    scalars.status,
+    session.user.id,
+  );
 
   if (wishlist) {
     await prisma.wishlistItem.createMany({
@@ -257,10 +356,33 @@ export async function archiveBook(formData: FormData): Promise<void> {
     where: { id: parsed.data.id, familyId },
     include: {
       authors: { include: { author: { select: { name: true } } } },
+      changes: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          action: true,
+          field: true,
+          before: true,
+          after: true,
+          userId: true,
+          createdAt: true,
+        },
+      },
     },
   });
 
   if (!book) return;
+
+  const archivedChangeLog = [
+    ...serializeBookChanges(book.changes),
+    {
+      action: "archived",
+      field: "reason",
+      before: null,
+      after: parsed.data.reason,
+      userId: session.user.id,
+      createdAt: new Date().toISOString(),
+    },
+  ];
 
   await prisma.$transaction([
     prisma.archivedBook.create({
@@ -269,6 +391,7 @@ export async function archiveBook(formData: FormData): Promise<void> {
         reason: parsed.data.reason,
         archivedById: session.user.id,
         originalBookId: book.id,
+        changeLog: JSON.parse(JSON.stringify(archivedChangeLog)),
         title: book.title,
         authorNames: serializeArchivedAuthorNames(
           book.authors.map((entry) => entry.author.name),
@@ -342,6 +465,24 @@ export async function restoreArchivedBook(formData: FormData): Promise<void> {
     where: { id: archived.originalBookId },
     select: { id: true },
   });
+  const archivedChanges = parseArchivedChangeLog(archived.changeLog);
+  const changeUserIds = [
+    ...new Set(
+      archivedChanges
+        .map((change) => change.userId)
+        .filter((userId): userId is string => Boolean(userId)),
+    ),
+  ];
+  const existingUserIds = new Set(
+    changeUserIds.length > 0
+      ? (
+          await prisma.user.findMany({
+            where: { id: { in: changeUserIds } },
+            select: { id: true },
+          })
+        ).map((user) => user.id)
+      : [],
+  );
 
   const restored = await prisma.$transaction(async (tx) => {
     const removed = await tx.archivedBook.deleteMany({
@@ -349,7 +490,7 @@ export async function restoreArchivedBook(formData: FormData): Promise<void> {
     });
     if (removed.count === 0) return null;
 
-    return tx.book.create({
+    const book = await tx.book.create({
       data: {
         ...(existingBook ? {} : { id: archived.originalBookId }),
         familyId,
@@ -387,6 +528,33 @@ export async function restoreArchivedBook(formData: FormData): Promise<void> {
       },
       select: { id: true, status: true },
     });
+
+    await tx.bookChange.createMany({
+      data: [
+        ...archivedChanges.map((change) => ({
+          bookId: book.id,
+          userId:
+            change.userId && existingUserIds.has(change.userId)
+              ? change.userId
+              : null,
+          action: change.action,
+          field: change.field,
+          before: change.before,
+          after: change.after,
+          createdAt: new Date(change.createdAt),
+        })),
+        {
+          bookId: book.id,
+          userId: session.user.id,
+          action: "restored",
+          field: null,
+          before: null,
+          after: null,
+        },
+      ],
+    });
+
+    return book;
   });
 
   if (!restored) {
@@ -394,7 +562,20 @@ export async function restoreArchivedBook(formData: FormData): Promise<void> {
   }
 
   if (restored.status === "FOR_SALE") {
-    await ensureBookInSellGroup(familyId, locale, restored.id);
+    const addedGroup = await ensureBookInSellGroup(
+      familyId,
+      locale,
+      restored.id,
+    );
+    if (addedGroup) {
+      await logBookEvent(prisma, {
+        bookId: restored.id,
+        userId: session.user.id,
+        action: "added",
+        field: "sellGroup",
+        after: addedGroup,
+      });
+    }
   }
 
   revalidatePath("/", "layout");

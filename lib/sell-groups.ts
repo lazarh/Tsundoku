@@ -9,27 +9,29 @@ export async function ensureBookInSellGroup(
   familyId: string,
   locale: string,
   bookId: string,
-): Promise<void> {
+): Promise<string | null> {
   await ensureDefaultSellGroups(familyId, locale);
 
   const existing = await prisma.sellGroupItem.findFirst({
     where: { bookId },
     select: { bookId: true },
   });
-  if (existing) return;
+  if (existing) return null;
 
   const group = await prisma.sellGroup.findFirst({
     where: { familyId },
     orderBy: { createdAt: "asc" },
-    select: { id: true },
+    select: { id: true, name: true },
   });
-  if (!group) return;
+  if (!group) return null;
 
   await prisma.sellGroupItem.upsert({
     where: { groupId_bookId: { groupId: group.id, bookId } },
     create: { groupId: group.id, bookId },
     update: {},
   });
+
+  return group.name;
 }
 
 /**

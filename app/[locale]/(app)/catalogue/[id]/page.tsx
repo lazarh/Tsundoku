@@ -2,6 +2,7 @@ import { Archive, Pencil } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { ConfirmSubmitButton } from "@/components/confirm-submit";
+import { BookCoverPicker } from "@/components/catalogue/book-cover-picker";
 import { archiveBook } from "@/lib/actions/books";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
@@ -51,10 +52,17 @@ export default async function BookDetailPage({
         include: { collection: { select: { id: true, name: true } } },
       },
       createdBy: { select: { name: true, displayName: true } },
+      changes: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          user: { select: { name: true, displayName: true } },
+        },
+      },
     },
   });
 
   const t = await getTranslations("book");
+  const logT = await getTranslations("bookLog");
   const enums = await getTranslations("enums");
   const common = await getTranslations("common");
 
@@ -77,6 +85,142 @@ export default async function BookDetailPage({
     const option = options.find((entry) => entry.value === value);
     return option ? enums(`${namespace}.${option.key}`) : value;
   };
+
+  const fieldLabels: Record<string, string> = {
+    title: "fields.title",
+    subtitle: "fields.subtitle",
+    mediaType: "fields.mediaType",
+    edition: "fields.edition",
+    isbn: "fields.isbn",
+    issn: "fields.issn",
+    publicationYear: "fields.publicationYear",
+    numPages: "fields.numPages",
+    dimensions: "fields.dimensions",
+    format: "fields.format",
+    publisher: "fields.publisher",
+    placeOfPublication: "fields.placeOfPublication",
+    genre: "fields.genre",
+    language: "fields.language",
+    languageOther: "fields.languageOther",
+    notes: "fields.notes",
+    acquisitionDate: "fields.acquisitionDate",
+    acquisitionPrice: "fields.acquisitionPrice",
+    listPrice: "fields.listPrice",
+    readStatus: "fields.readStatus",
+    signed: "fields.signed",
+    condition: "fields.condition",
+    conditionNotes: "fields.conditionNotes",
+    shelfLocation: "fields.shelfLocation",
+    status: "fields.status",
+    authors: "fields.authors",
+    collections: "fields.collections",
+    cover: "fields.cover",
+  };
+
+  const relationFields = new Set(["collection", "wishlist", "series", "sellGroup"]);
+
+  const changeFieldLabel = (field: string) =>
+    relationFields.has(field)
+      ? logT(`fields.${field}`)
+      : fieldLabels[field]
+        ? t(fieldLabels[field])
+        : field;
+
+  const changeValue = (field: string, raw: string | null) => {
+    if (raw === null || raw === "") return "—";
+    switch (field) {
+      case "condition":
+        return enumLabel(CONDITION_OPTIONS, "condition", raw);
+      case "format":
+        return enumLabel(FORMAT_OPTIONS, "format", raw);
+      case "mediaType":
+        return enumLabel(MEDIA_TYPE_OPTIONS, "mediaType", raw);
+      case "status":
+        return enumLabel(STATUS_OPTIONS, "status", raw);
+      case "language":
+        return languageLabel(raw);
+      case "readStatus":
+        return raw === "true"
+          ? enums("readState.read")
+          : enums("readState.unread");
+      case "signed":
+        return raw === "true" ? logT("yes") : logT("no");
+      case "acquisitionPrice":
+      case "listPrice":
+        return formatPriceMinor(Number(raw));
+      default:
+        return raw;
+    }
+  };
+
+  const describeChange = (change: (typeof book.changes)[number]) => {
+    switch (change.action) {
+      case "created":
+        return logT("created");
+      case "archived":
+        return logT("archived", {
+          reason:
+            change.after && change.field === "reason"
+              ? enumLabel(ARCHIVE_REASON_OPTIONS, "archiveReason", change.after)
+              : change.after ?? "",
+        });
+      case "restored":
+        return logT("restored");
+      case "cover_added":
+        return logT("coverAdded");
+      case "cover_changed":
+        return logT("coverChanged");
+      case "cover_removed":
+        return logT("coverRemoved");
+      case "added":
+      case "removed":
+      case "updated": {
+        const field = change.field ?? "";
+        const label = changeFieldLabel(field);
+        if (change.action === "added") {
+          return relationFields.has(field)
+            ? logT("addedTo", {
+                field: label,
+                value: changeValue(field, change.after),
+              })
+            : logT("added", {
+                field: label,
+                value: changeValue(field, change.after),
+              });
+        }
+        if (change.action === "removed") {
+          return relationFields.has(field)
+            ? logT("removedFrom", {
+                field: label,
+                value: changeValue(field, change.before),
+              })
+            : logT("removed", {
+                field: label,
+                value: changeValue(field, change.before),
+              });
+        }
+        return logT("updated", {
+          field: label,
+          before: changeValue(field, change.before),
+          after: changeValue(field, change.after),
+        });
+      }
+      default:
+        return change.field
+          ? `${change.action} ${change.field}`
+          : change.action;
+    }
+  };
+
+  const changeDateFormat = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  const changeUserName = (change: (typeof book.changes)[number]) =>
+    change.user
+      ? change.user.displayName || change.user.name
+      : logT("unknownUser");
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -108,13 +252,20 @@ export default async function BookDetailPage({
             </p>
           </div>
         </div>
-        <Link
-          href={`/catalogue/${book.id}/edit`}
-          className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-        >
-          <Pencil className="h-4 w-4" />
-          {common("edit")}
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <BookCoverPicker
+            bookId={book.id}
+            locale={locale}
+            currentCoverPath={book.coverPath}
+          />
+          <Link
+            href={`/catalogue/${book.id}/edit`}
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+          >
+            <Pencil className="h-4 w-4" />
+            {common("edit")}
+          </Link>
+        </div>
       </div>
 
       <section className="rounded-xl border border-border bg-card p-5">
@@ -303,6 +454,30 @@ export default async function BookDetailPage({
             {t("archiveAction")}
           </ConfirmSubmitButton>
         </form>
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-5">
+        <h2 className="mb-4 text-sm font-semibold">{logT("title")}</h2>
+        {book.changes.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{logT("empty")}</p>
+        ) : (
+          <ol className="space-y-3">
+            {book.changes.map((change) => (
+              <li
+                key={change.id}
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border pb-3 last:border-b-0 last:pb-0"
+              >
+                <p className="text-sm">{describeChange(change)}</p>
+                <p className="shrink-0 text-xs text-muted-foreground">
+                  {changeUserName(change)} ·{" "}
+                  <time dateTime={change.createdAt.toISOString()}>
+                    {changeDateFormat.format(change.createdAt)}
+                  </time>
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
     </div>
   );

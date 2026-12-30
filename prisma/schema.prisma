@@ -31,6 +31,7 @@ model User {
   createdBooks  Book[]
   archivedBooks ArchivedBook[]
   usageQueries  UsageQuery[]
+  bookChanges   BookChange[]
 
   @@unique([email])
   @@map("user")
@@ -226,6 +227,7 @@ model Book {
   wishlistItems WishlistItem[]
   sellGroupItems SellGroupItem[]
   authors       BookAuthor[]
+  changes       BookChange[]
 
   @@index([familyId, status])
   @@index([familyId, isbn])
@@ -244,6 +246,24 @@ model BookImage {
 
   @@index([bookId])
   @@map("book_image")
+}
+
+/// Per-book audit trail of creation, edits, cover changes and membership moves.
+model BookChange {
+  id        String   @id @default(cuid())
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  field     String?
+  before    String?
+  after     String?
+  createdAt DateTime @default(now())
+
+  @@index([bookId, createdAt])
+  @@index([userId])
+  @@map("book_change")
 }
 
 model ArchivedBook {
@@ -286,6 +306,7 @@ model ArchivedBook {
   createdById           String
   createdAt             DateTime
   authorNames           String?
+  changeLog             Json?
 
   @@index([familyId, archivedAt])
   @@index([archivedById])

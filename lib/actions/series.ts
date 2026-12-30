@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
 import { localePath } from "@/lib/format";
+import { logBookChanges } from "@/lib/book-changes";
 
 const MAX_TOTAL_BOOKS = 1000;
 
@@ -66,21 +67,49 @@ export async function renameSeries(formData: FormData): Promise<void> {
   revalidatePath("/", "layout");
 }
 
+function slotLabel(seriesName: string, position: number): string {
+  return `${seriesName} #${position}`;
+}
+
 export async function deleteSeries(formData: FormData): Promise<void> {
-  const { familyId } = await getFamilyContext();
-  if (!familyId) return;
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
   const series = await prisma.series.findFirst({
     where: { id, familyId },
-    select: { id: true },
+    include: {
+      slots: {
+        where: { bookId: { not: null } },
+        select: { bookId: true, position: true },
+      },
+    },
   });
 
   if (!series) return;
 
-  await prisma.series.delete({ where: { id: series.id } });
+  await prisma.$transaction(async (tx) => {
+    await tx.series.delete({ where: { id: series.id } });
+    if (series.slots.length > 0) {
+      await tx.bookChange.createMany({
+        data: series.slots
+          .filter(
+            (slot): slot is { bookId: string; position: number } =>
+              slot.bookId !== null,
+          )
+          .map((slot) => ({
+            bookId: slot.bookId,
+            userId: session.user.id,
+            action: "removed",
+            field: "series",
+            before: slotLabel(series.name, slot.position),
+          })),
+      });
+    }
+  });
+
   revalidatePath("/", "layout");
   redirect(localePath(String(formData.get("locale") ?? "en"), "/series"));
 }
@@ -144,8 +173,8 @@ async function getOwnedSeries(familyId: string, seriesId: string) {
 }
 
 export async function assignBookToSlot(formData: FormData): Promise<void> {
-  const { familyId } = await getFamilyContext();
-  if (!familyId) return;
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return;
 
   const seriesId = String(formData.get("seriesId") ?? "");
   const slotId = String(formData.get("slotId") ?? "");
@@ -153,10 +182,13 @@ export async function assignBookToSlot(formData: FormData): Promise<void> {
   if (!seriesId || !slotId || !bookId) return;
 
   const [series, slot, book] = await Promise.all([
-    getOwnedSeries(familyId, seriesId),
+    prisma.series.findFirst({
+      where: { id: seriesId, familyId },
+      select: { id: true, name: true },
+    }),
     prisma.seriesSlot.findFirst({
       where: { id: slotId, seriesId },
-      select: { id: true, bookId: true },
+      select: { id: true, bookId: true, position: true },
     }),
     prisma.book.findFirst({
       where: { id: bookId, familyId },
@@ -174,28 +206,67 @@ export async function assignBookToSlot(formData: FormData): Promise<void> {
 
   if (existing) return;
 
-  await prisma.seriesSlot.update({
-    where: { id: slot.id },
-    data: { bookId },
+  await prisma.$transaction(async (tx) => {
+    await tx.seriesSlot.update({
+      where: { id: slot.id },
+      data: { bookId },
+    });
+    await logBookChanges(tx, {
+      bookId,
+      userId: session.user.id,
+      changes: [
+        {
+          action: "added",
+          field: "series",
+          before: null,
+          after: slotLabel(series.name, slot.position),
+        },
+      ],
+    });
   });
 
   revalidatePath("/", "layout");
 }
 
 export async function removeBookFromSlot(formData: FormData): Promise<void> {
-  const { familyId } = await getFamilyContext();
-  if (!familyId) return;
+  const { session, familyId } = await getFamilyContext();
+  if (!session || !familyId) return;
 
   const seriesId = String(formData.get("seriesId") ?? "");
   const slotId = String(formData.get("slotId") ?? "");
   if (!seriesId || !slotId) return;
 
-  const series = await getOwnedSeries(familyId, seriesId);
+  const series = await prisma.series.findFirst({
+    where: { id: seriesId, familyId },
+    select: { id: true, name: true },
+  });
   if (!series) return;
 
-  await prisma.seriesSlot.updateMany({
+  const slot = await prisma.seriesSlot.findFirst({
     where: { id: slotId, seriesId },
-    data: { bookId: null },
+    select: { id: true, bookId: true, position: true },
+  });
+  if (!slot?.bookId) return;
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.seriesSlot.updateMany({
+      where: { id: slotId, seriesId },
+      data: { bookId: null },
+    });
+    if (updated.count > 0 && slot.bookId) {
+      await logBookChanges(tx, {
+        bookId: slot.bookId,
+        userId: session.user.id,
+        changes: [
+          {
+            action: "removed",
+            field: "series",
+            before: slotLabel(series.name, slot.position),
+            after: null,
+          },
+        ],
+      });
+    }
   });
 
   revalidatePath("/", "layout");

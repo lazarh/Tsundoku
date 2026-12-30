@@ -12,6 +12,7 @@ import type {
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
 import { localePath } from "@/lib/format";
+import { parseArchivedChangeLog } from "@/lib/book-changes";
 
 type BackupBook = {
   id: string;
@@ -45,6 +46,14 @@ type BackupBook = {
   authors: { authorId: string }[];
   collections: { collectionId: string }[];
   images: { path: string; createdAt: string }[];
+  changes?: {
+    action: string;
+    field: string | null;
+    before: string | null;
+    after: string | null;
+    userId: string | null;
+    createdAt: string;
+  }[];
 };
 
 type BackupPayload = {
@@ -105,6 +114,7 @@ type BackupPayload = {
     createdById: string;
     createdAt: string;
     authorNames?: string | null;
+    changeLog?: unknown;
   }[];
 };
 
@@ -150,6 +160,28 @@ export async function restoreBackup(formData: FormData): Promise<void> {
   } catch {
     redirect(localePath(locale, "/backup-restore?error=invalid"));
   }
+
+  const changedUserIds = new Set<string>();
+  for (const book of payload.books) {
+    for (const change of book.changes ?? []) {
+      if (change.userId) changedUserIds.add(change.userId);
+    }
+  }
+  for (const archived of payload.archived) {
+    for (const change of parseArchivedChangeLog(archived.changeLog)) {
+      if (change.userId) changedUserIds.add(change.userId);
+    }
+  }
+  const existingUserIds = new Set(
+    changedUserIds.size > 0
+      ? (
+          await prisma.user.findMany({
+            where: { id: { in: [...changedUserIds] } },
+            select: { id: true },
+          })
+        ).map((user) => user.id)
+      : [],
+  );
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -234,6 +266,31 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             },
           },
         });
+
+        if (book.changes && book.changes.length > 0) {
+          await tx.bookChange.createMany({
+            data: book.changes.map((change) => ({
+              bookId: book.id,
+              userId:
+                change.userId && existingUserIds.has(change.userId)
+                  ? change.userId
+                  : null,
+              action: change.action,
+              field: change.field,
+              before: change.before,
+              after: change.after,
+              createdAt: toDate(change.createdAt) ?? new Date(),
+            })),
+          });
+        } else {
+          await tx.bookChange.create({
+            data: {
+              bookId: book.id,
+              userId: session.user.id,
+              action: "created",
+            },
+          });
+        }
       }
 
       for (const series of payload.series) {
@@ -323,6 +380,10 @@ export async function restoreBackup(formData: FormData): Promise<void> {
             createdById: session.user.id,
             createdAt: toDate(archived.createdAt) ?? new Date(),
             authorNames: archived.authorNames ?? null,
+            changeLog:
+              archived.changeLog === undefined
+                ? undefined
+                : JSON.parse(JSON.stringify(archived.changeLog)),
           },
         });
       }

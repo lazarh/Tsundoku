@@ -572,6 +572,12 @@ export function BookForm({
               className="mb-2 h-32 w-auto rounded-md border border-border object-cover"
             />
           )}
+          {initial?.id && initial?.coverPath && (
+            <label className="mb-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" name="removeCover" value="true" />
+              {t("removeCover")}
+            </label>
+          )}
           <input
             id="cover"
             name="cover"

@@ -5,6 +5,11 @@ import { getFamilyContext } from "@/lib/family";
 import { normalizeIsbn } from "@/lib/isbn";
 import { isAiMetadataConfigured } from "@/lib/metadata-ai";
 import { classifyCoverCandidates } from "@/lib/cover-matching";
+import {
+  coverChangeDraft,
+  deleteUnreferencedCover,
+  logBookChanges,
+} from "@/lib/book-changes";
 import { COVERS_PER_CHUNK, type CoverFetchResult } from "@/lib/cover-fetch";
 import { lookupByIsbn, lookupByTitle, type MetadataMode } from "@/lib/providers";
 import { isBlockedImageHost, saveImageFromUrl } from "@/lib/storage";
@@ -76,6 +81,7 @@ export async function POST(request: Request) {
       id: true,
       title: true,
       isbn: true,
+      coverPath: true,
       authors: {
         select: { author: { select: { name: true } } },
       },
@@ -119,10 +125,20 @@ export async function POST(request: Request) {
         if (classification.confident) {
           const coverPath = await saveImageFromUrl(classification.confident.coverUrl);
           if (coverPath) {
-            await prisma.book.update({
-              where: { id: book.id },
-              data: { coverPath },
+            await prisma.$transaction(async (tx) => {
+              await tx.book.update({
+                where: { id: book.id },
+                data: { coverPath },
+              });
+              await logBookChanges(tx, {
+                bookId: book.id,
+                userId: session.user.id,
+                changes: coverChangeDraft(book.coverPath, coverPath),
+              });
             });
+            if (book.coverPath !== coverPath) {
+              await deleteUnreferencedCover(book.coverPath);
+            }
             anyUpdated = true;
             return { id: book.id, status: "updated", coverPath };
           }

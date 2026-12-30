@@ -187,6 +187,12 @@ export async function createScannedBooks(
         authors: {
           create: authorIds.map((authorId) => ({ authorId })),
         },
+        changes: {
+          create: {
+            action: "created",
+            userId: session.user.id,
+          },
+        },
       },
     });
 

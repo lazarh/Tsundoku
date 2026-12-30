@@ -2,6 +2,11 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
+import {
+  coverChangeDraft,
+  deleteUnreferencedCover,
+  logBookChanges,
+} from "@/lib/book-changes";
 import { saveImageFromUrl } from "@/lib/storage";
 
 type ApplyBody = {
@@ -31,7 +36,7 @@ export async function POST(request: Request) {
 
   const book = await prisma.book.findFirst({
     where: { id: bookId, familyId },
-    select: { id: true },
+    select: { id: true, coverPath: true },
   });
   if (!book) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
@@ -43,16 +48,28 @@ export async function POST(request: Request) {
   }
 
   try {
-    await prisma.book.update({
-      where: { id: book.id },
-      data: { coverPath },
+    await prisma.$transaction(async (tx) => {
+      await tx.book.update({
+        where: { id: book.id },
+        data: { coverPath },
+      });
+      await logBookChanges(tx, {
+        bookId: book.id,
+        userId: session.user.id,
+        changes: coverChangeDraft(book.coverPath, coverPath),
+      });
     });
   } catch (error) {
+    await deleteUnreferencedCover(coverPath);
     console.warn(
       "[covers] apply failed:",
       error instanceof Error ? error.message : error,
     );
     return NextResponse.json({ error: "update_failed" }, { status: 500 });
+  }
+
+  if (book.coverPath !== coverPath) {
+    await deleteUnreferencedCover(book.coverPath);
   }
 
   revalidatePath("/", "layout");

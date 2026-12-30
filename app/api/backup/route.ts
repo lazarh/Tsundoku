@@ -36,6 +36,17 @@ export async function GET() {
           authors: { select: { authorId: true } },
           collections: { select: { collectionId: true } },
           images: { select: { path: true, createdAt: true } },
+          changes: {
+            orderBy: { createdAt: "asc" },
+            select: {
+              action: true,
+              field: true,
+              before: true,
+              after: true,
+              userId: true,
+              createdAt: true,
+            },
+          },
         },
       }),
       prisma.series.findMany({

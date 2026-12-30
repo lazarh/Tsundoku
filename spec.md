@@ -105,6 +105,10 @@ All library entities carry a `familyId` foreign key. Audit fields: `createdAt` (
 * `id` (PK), `bookId` (FK), `path` (String, relative path), `createdAt` (Timestamp)
 * Multiple images per book. The primary cover is stored separately in `Book.coverPath`; gallery images are additional photos.
 
+#### `BookChange` (Audit Log)
+* `id` (PK), `bookId` (FK), `userId` (FK, nullable if the user is later removed), `action` (`created`, `updated`, `added`, `removed`, `cover_added`, `cover_changed`, `cover_removed`, `archived`, `restored`), `field` (nullable), `before`, `after`, `createdAt`.
+* One row per changed field or membership move; archived books snapshot their log so history survives restore.
+
 #### `ArchivedBook`
 * `id` (PK), `familyId` (FK), `reason` (Enum: `SOLD`, `ARCHIVED`, `LOST`, `OTHER`), `archivedAt`, `archivedById`
 * Plus a **snapshot of every `Book` field** copied at archive time (title, mediaType, ISBN, condition, coverPath, …).
@@ -192,6 +196,12 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **List Item UI:** Cover thumbnail, title, author, year, collection badges.
 * **View Mode:** Cover tiles are the default; switch to list rows with the List/Tiles toggle. The chosen view is saved on the user's account (`catalogueView`) and restored on later visits. `view=list|tiles` in the URL overrides it for that request (e.g. shared links). Tile view shows cover/placeholder, title, status, author/year and publisher. The current view is preserved across filtering, sorting, pagination and reset.
 
+### Book Detail
+* Shows all catalogue fields, authors, collections, cover, an Edit action, a **Suggest covers** action, and the Archive action.
+* **Suggest covers:** Opens a picker listing up to 5 ranked cover candidates for that specific book (including confident matches already applied automatically), using the user's metadata mode (Serper + AI or Google Books/Open Library). Picking a cover downloads it safely, replaces the current cover, removes the old image file, and records a cover change in the log.
+* **Change log:** The last section lists the book's history newest-first: creation, every field added/changed/removed, cover added/changed/removed, archive/restore, and collection/series/wishlist/sell-group membership changes (including automatic status changes). Each entry shows the user and date/time; archived books keep their history and restore it. Existing books start logging when the feature is deployed.
+* **Cover removal:** Editing a book with a cover offers a "Remove current cover" checkbox, which clears and deletes the image and records the removal.
+
 ### Collections
 * **Overview:** Create, rename or delete collections; grid tiles showing name and book count.
 * **Detail View:** List items in collection; move items to another collection; archive book (with confirmation); add an existing book through the searchable fuzzy book picker. Rename and delete (danger zone) sections match Series.
@@ -217,7 +227,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 
 ### Archive
 * List of all archived copies with their snapshot data, reason, and archive date.
-* **Restore:** Each archived record has a Restore action that recreates the book in the active library from the snapshot (including metadata, cover, status, and archived author names) and removes the archive entry. Restored `FOR_SALE` books are attached to a sell/exchange group.
+* **Restore:** Each archived record has a Restore action that recreates the book in the active library from the snapshot (including metadata, cover, status, archived author names, and the preserved change log) and removes the archive entry. Restored `FOR_SALE` books are attached to a sell/exchange group.
 
 ### Authors
 * **Overview:** List all authors (searchable by primary name and aliases).
@@ -243,6 +253,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Matching:** ISBN match or strong title + author match downloads and saves the cover automatically via the SSRF-safe image downloader. Ambiguous results are not written; up to 5 ranked candidate covers are returned for manual review. Books with no results are reported as no match.
 * **Guardrails:** A confirmation dialog shows the selected count and estimated external calls. Each run processes at most 20 books in chunks of 5, with progress and cancel between chunks; remaining selected books can be continued in further runs.
 * **Review:** A drawer lists uncertain books with candidate cover thumbnails; the user can apply a candidate or skip. Applied candidates are downloaded and saved as the book's cover.
+* **Per-book cover alternatives:** From a book's detail page, **Suggest covers** runs a targeted lookup (ISBN when available plus title + author) and offers up to 5 distinct ranked covers — even when the book already received a confident cover from bulk fetch — so the user can choose another edition's cover.
 * **Cover filter exposures:** The catalogue `cover=missing|with` filter can also be used outside selection mode for normal browsing.
 
 ### Settings

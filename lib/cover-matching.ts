@@ -89,16 +89,16 @@ function normalizedIsbn(value: string | null | undefined): string | null {
   return normalizeIsbn(value) ?? value.replace(/[\s-]/g, "").toUpperCase();
 }
 
-/**
- * Classifies provider lookup results for a book into either one confident
- * cover (safe to apply automatically) or a ranked list of candidates that
- * should be reviewed by the user before replacing a cover.
- */
-export function classifyCoverCandidates(
+type ScoredCoverCandidate = {
+  candidate: CoverCandidate;
+  confident: boolean;
+};
+
+function scoreCoverCandidates(
   book: CoverLookupBook,
   results: CoverLookupResult[],
-  options: { byIsbn?: boolean } = {},
-): CoverMatchClassification {
+  options: { byIsbn?: boolean },
+): ScoredCoverCandidate[] {
   const bookIsbn = normalizedIsbn(book.isbn);
   const scored = results.flatMap((result) => {
     const coverUrl = result.coverUrl?.trim();
@@ -116,7 +116,8 @@ export function classifyCoverCandidates(
     const confident =
       isbnMatch ||
       (similarity >= STRONG_TITLE_SIMILARITY &&
-        (matchedAuthor || (options.byIsbn && result.authors.length === 0)));
+        (matchedAuthor ||
+          (Boolean(options.byIsbn) && result.authors.length === 0)));
     const reviewEligible =
       isbnMatch ||
       similarity >= REVIEW_TITLE_SIMILARITY ||
@@ -140,6 +141,40 @@ export function classifyCoverCandidates(
   });
 
   scored.sort((a, b) => b.candidate.score - a.candidate.score);
+  return scored;
+}
+
+/**
+ * Ranks every usable cover candidate for a book, including confident matches.
+ * Used when the user explicitly asks to choose between alternative covers.
+ */
+export function rankCoverCandidates(
+  book: CoverLookupBook,
+  results: CoverLookupResult[],
+  options: { byIsbn?: boolean } = {},
+): CoverCandidate[] {
+  const scored = scoreCoverCandidates(book, results, options);
+  const seen = new Set<string>();
+  const candidates: CoverCandidate[] = [];
+  for (const entry of scored) {
+    if (seen.has(entry.candidate.coverUrl)) continue;
+    seen.add(entry.candidate.coverUrl);
+    candidates.push(entry.candidate);
+  }
+  return candidates;
+}
+
+/**
+ * Classifies provider lookup results for a book into either one confident
+ * cover (safe to apply automatically) or a ranked list of candidates that
+ * should be reviewed by the user before replacing a cover.
+ */
+export function classifyCoverCandidates(
+  book: CoverLookupBook,
+  results: CoverLookupResult[],
+  options: { byIsbn?: boolean } = {},
+): CoverMatchClassification {
+  const scored = scoreCoverCandidates(book, results, options);
   const confident = scored.find((entry) => entry.confident)?.candidate ?? null;
 
   const seen = new Set<string>();

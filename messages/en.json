@@ -281,7 +281,8 @@
     "coverHelp": "The cover is fetched automatically when metadata provides one.",
     "details": "Details",
     "notesHelp": "Series, edition, or other catalogue notes.",
-    "listPriceHelp": "Printed or publisher's list price, separate from what you paid."
+    "listPriceHelp": "Printed or publisher's list price, separate from what you paid.",
+    "removeCover": "Remove current cover"
   },
   "collections": {
     "title": "Collections",
@@ -657,5 +658,46 @@
     "selectBook": "Select {title}",
     "candidateAlt": "Candidate cover {index} for {title}",
     "batchError": "Could not fetch covers. Check your connection and try again."
+  },
+  "bookCover": {
+    "suggest": "Suggest covers",
+    "title": "Choose a cover",
+    "hint": "Suggested covers for this book. Pick the one that matches your copy.",
+    "loading": "Looking up cover options…",
+    "empty": "No cover suggestions found for this book.",
+    "retry": "Try again",
+    "currentCover": "Current cover",
+    "candidateAlt": "Suggested cover {index}",
+    "useCover": "Use this cover",
+    "applying": "Applying…",
+    "close": "Close",
+    "loadError": "Could not load cover suggestions. Please try again.",
+    "applyError": "Could not download that cover. Try another one."
+  },
+  "bookLog": {
+    "title": "Change log",
+    "empty": "No changes recorded yet.",
+    "unknownUser": "Unknown user",
+    "created": "Created this book",
+    "archived": "Archived this book ({reason})",
+    "restored": "Restored this book from archive",
+    "coverAdded": "Cover added",
+    "coverChanged": "Cover changed",
+    "coverRemoved": "Cover removed",
+    "added": "Added {field}: {value}",
+    "removed": "Removed {field}: {value}",
+    "updated": "Changed {field}: {before} → {after}",
+    "addedTo": "Added to {field}: {value}",
+    "removedFrom": "Removed from {field}: {value}",
+    "fields": {
+      "collection": "collection",
+      "wishlist": "wishlist",
+      "series": "series",
+      "sellGroup": "sell group",
+      "cover": "cover",
+      "reason": "reason"
+    },
+    "yes": "Yes",
+    "no": "No"
   }
 }

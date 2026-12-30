@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { classifyCoverCandidates } from "@/lib/cover-matching";
+import {
+  classifyCoverCandidates,
+  rankCoverCandidates,
+} from "@/lib/cover-matching";
 import { COVERS_PER_CHUNK, MAX_COVERS_PER_RUN, planCoverRun } from "@/lib/cover-fetch";
 
 const book = {
@@ -97,6 +100,56 @@ describe("classifyCoverCandidates", () => {
         candidate.coverUrl.startsWith("https://"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("rankCoverCandidates", () => {
+  it("includes confident matches and deduplicates cover URLs", () => {
+    const results = [
+      {
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        coverUrl: "https://cdn.example.com/cover-a.jpg",
+      },
+      {
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        coverUrl: "https://cdn.example.com/cover-b.jpg",
+      },
+      {
+        title: "Dune",
+        authors: ["Frank Herbert"],
+        coverUrl: "https://cdn.example.com/cover-a.jpg",
+      },
+      {
+        title: "Dune Messiah",
+        authors: ["Frank Herbert"],
+        coverUrl: "https://cdn.example.com/messiah.jpg",
+      },
+      {
+        title: "Unrelated Cookbook",
+        authors: ["Someone Else"],
+        coverUrl: "https://cdn.example.com/unrelated.jpg",
+      },
+    ];
+
+    const ranked = rankCoverCandidates(
+      { title: "Dune", authors: ["Frank Herbert"] },
+      results,
+    );
+
+    expect(ranked.map((candidate) => candidate.coverUrl)).toEqual([
+      "https://cdn.example.com/cover-a.jpg",
+      "https://cdn.example.com/cover-b.jpg",
+      "https://cdn.example.com/messiah.jpg",
+    ]);
+    // A confident match is still offered for manual selection.
+    expect(
+      classifyCoverCandidates(
+        { title: "Dune", authors: ["Frank Herbert"] },
+        results,
+      ).confident?.coverUrl,
+    ).toBe("https://cdn.example.com/cover-a.jpg");
   });
 });
 
