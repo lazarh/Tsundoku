@@ -90,7 +90,7 @@ test("wishlist book can be promoted to the catalogue", async ({ page }) => {
 
   await page.getByRole("link", { name: "Catalogue", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: "Dune Messiah", exact: true }),
+    page.getByRole("link", { name: /Dune Messiah/ }),
   ).toBeVisible();
 });
 

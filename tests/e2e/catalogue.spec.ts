@@ -107,7 +107,7 @@ test("recent additions show uploaded covers", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Covered Book" })).toBeVisible();
 });
 
-test("catalogue switches between list and tile views", async ({ page }) => {
+test("catalogue defaults to tiles and remembers list view", async ({ page }) => {
   const stamp = Date.now();
   const email = `catalogue-view-${stamp}@example.com`;
   const title = `Tile View Book ${stamp}`;
@@ -132,42 +132,44 @@ test("catalogue switches between list and tile views", async ({ page }) => {
   await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
 
+  // Tiles are the default for a new user.
+  const listToggle = page.getByRole("button", { name: "List view", exact: true });
+  const tilesToggle = page.getByRole("button", { name: "Tile view", exact: true });
   await page.goto("/catalogue");
-  await expect(page.getByRole("link", { name: "List view", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(
-    page.getByRole("link", { name: title, exact: true }),
-  ).toBeVisible();
+  await expect(tilesToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(listToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 
-  await page.getByRole("link", { name: "Tile view", exact: true }).click();
-  await expect(page).toHaveURL(/view=tiles/);
-  await expect(page.getByRole("link", { name: "Tile view", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await expect(
-    page.getByRole("link", { name: new RegExp(title) }),
-  ).toBeVisible();
+  // Switching to list saves the preference and shows row layout.
+  await listToggle.click();
+  await expect(page).toHaveURL(/view=list/);
+  await expect(listToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 
-  // Filtering keeps the tile view.
+  // The list choice survives navigation and filtering/reset.
+  await page.goto("/catalogue");
+  await expect(listToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+
   await page
     .getByPlaceholder("Title, author, publisher, ISBN/ISSN, shelf…")
     .fill("Tile View");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page).toHaveURL(/view=tiles/);
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page).toHaveURL(/view=list/);
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 
-  // Reset keeps the tile view.
   await page.getByRole("link", { name: "Reset", exact: true }).click();
-  await expect(page).toHaveURL(/view=tiles/);
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page).toHaveURL(/view=list/);
+  await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
 
-  // Switching back restores the list rows.
-  await page.getByRole("link", { name: "List view", exact: true }).click();
-  await expect(page).not.toHaveURL(/view=tiles/);
-  await expect(
-    page.getByRole("link", { name: title, exact: true }),
-  ).toBeVisible();
+  // Switching back to tiles is remembered as well.
+  await tilesToggle.click();
+  await expect(page).toHaveURL(/view=tiles/);
+  await expect(tilesToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
+
+  await page.goto("/catalogue");
+  await expect(tilesToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await expect(page.getByRole("link", { name: title, exact: true })).toHaveCount(0);
 });

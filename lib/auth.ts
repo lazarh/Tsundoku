@@ -118,6 +118,11 @@ export const auth = betterAuth({
         required: false,
         defaultValue: "serper",
       },
+      catalogueView: {
+        type: "string",
+        required: false,
+        defaultValue: "tiles",
+      },
     },
   },
   plugins: [

@@ -1,7 +1,8 @@
 import type { BookStatus, BookCondition, BookFormat, MediaType, Prisma } from "@prisma/client";
-import { BookOpen, LayoutGrid, List, ScanLine } from "lucide-react";
+import { BookOpen, ScanLine } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
+import { CatalogueViewToggle, type CatalogueView } from "@/components/catalogue-view-toggle";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
 import { LANGUAGES } from "@/lib/languages";
@@ -40,7 +41,7 @@ export default async function CataloguePage({
 }) {
   const { locale } = await params;
   const sp = await searchParams;
-  const { familyId } = await getFamilyContext();
+  const { familyId, session } = await getFamilyContext();
 
   if (!familyId) return redirect({ href: "/onboarding", locale });
 
@@ -58,7 +59,14 @@ export default async function CataloguePage({
   const sort = single(sp.sort) || "added";
   const order = single(sp.order) || (sort === "added" ? "desc" : "asc");
   const page = Math.max(1, Number.parseInt(single(sp.page), 10) || 1);
-  const showTiles = single(sp.view) === "tiles";
+  const requestedView = single(sp.view);
+  const savedView: CatalogueView =
+    session?.user.catalogueView === "list" ? "list" : "tiles";
+  const currentView: CatalogueView =
+    requestedView === "list" || requestedView === "tiles"
+      ? requestedView
+      : savedView;
+  const showTiles = currentView === "tiles";
 
   const where: Prisma.BookWhereInput = { familyId };
 
@@ -190,19 +198,24 @@ export default async function CataloguePage({
     return `/catalogue?${query.toString()}`;
   }
 
-  function viewHref(nextView: "list" | "tiles") {
+  function viewHref(nextView: CatalogueView) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(sp)) {
       if (key !== "view" && typeof value === "string" && value) {
         query.set(key, value);
       }
     }
-    if (nextView === "tiles") query.set("view", "tiles");
-    const queryString = query.toString();
-    return queryString ? `/catalogue?${queryString}` : "/catalogue";
+    query.set("view", nextView);
+    return `/catalogue?${query.toString()}`;
   }
 
-  const resetHref = showTiles ? "/catalogue?view=tiles" : "/catalogue";
+  const explicitView =
+    requestedView === "list" || requestedView === "tiles"
+      ? requestedView
+      : null;
+  const resetHref = explicitView
+    ? `/catalogue?view=${explicitView}`
+    : "/catalogue";
 
   const inputClass =
     "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary";
@@ -217,40 +230,11 @@ export default async function CataloguePage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label={t("viewMode")}
-            className="inline-flex items-center rounded-md border border-border p-0.5"
-          >
-            <Link
-              href={viewHref("list")}
-              aria-label={t("viewList")}
-              aria-current={!showTiles ? "page" : undefined}
-              title={t("viewList")}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors ${
-                !showTiles
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              <List className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("viewListShort")}</span>
-            </Link>
-            <Link
-              href={viewHref("tiles")}
-              aria-label={t("viewTiles")}
-              aria-current={showTiles ? "page" : undefined}
-              title={t("viewTiles")}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors ${
-                showTiles
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              <LayoutGrid className="h-4 w-4" />
-              <span className="hidden sm:inline">{t("viewTilesShort")}</span>
-            </Link>
-          </div>
+          <CatalogueViewToggle
+            view={currentView}
+            listHref={viewHref("list")}
+            tilesHref={viewHref("tiles")}
+          />
           <Link
             href="/scan"
             className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
@@ -268,7 +252,7 @@ export default async function CataloguePage({
       </div>
 
       <form className="space-y-3 rounded-xl border border-border bg-card p-4">
-        {showTiles && <input type="hidden" name="view" value="tiles" />}
+        <input type="hidden" name="view" value={currentView} />
         <div className="flex flex-wrap gap-2">
           <input
             name="q"

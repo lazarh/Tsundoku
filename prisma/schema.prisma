@@ -21,6 +21,7 @@ model User {
   updatedAt     DateTime     @updatedAt
   displayName   String?      @default("")
   metadataMode  String?      @default("serper")
+  catalogueView String?      @default("tiles")
   sessions      Session[]
   accounts      Account[]
   members       Member[]
