@@ -17,7 +17,8 @@
     "backupRestore": "Резервно копие/Възстановяване",
     "settings": "Настройки",
     "profile": "Профил",
-    "signOut": "Изход"
+    "signOut": "Изход",
+    "fetchCovers": "Изтегляне на корици"
   },
   "common": {
     "save": "Запази",
@@ -212,7 +213,10 @@
     "viewList": "Списъчен изглед",
     "viewTiles": "Плочен изглед",
     "viewListShort": "Списък",
-    "viewTilesShort": "Плочки"
+    "viewTilesShort": "Плочки",
+    "cover": "Корица",
+    "coverMissing": "Липсва",
+    "coverWith": "Има корица"
   },
   "book": {
     "newTitle": "Добавяне на книга",
@@ -619,5 +623,39 @@
       "notFound": "Това семейство вече не съществува.",
       "failed": "Смяната на семейството не бе успешна. Опитайте отново."
     }
+  },
+  "coverFetch": {
+    "selectedCount": "Избрани: {count}",
+    "costAi": "До 2 заявки към Serper + 1 към OpenAI за всяка некеширана книга. Кешираните търсения са безплатни.",
+    "costGoogle": "Използва Google Books / Open Library (без платени заявки).",
+    "runLimit": "До 20 книги на пускане.",
+    "selectAll": "Избери всички показани",
+    "clear": "Изчисти избора",
+    "fetch": "Изтегли корици",
+    "continue": "Продължи ({count} останали)",
+    "confirmTitle": "Да се изтеглят ли корици за {count} книги?",
+    "confirmBody": "Ще се потърсят и изтеглят корици за избраните книги.",
+    "confirmRemaining": "Други {count} избрани книги остават избрани за следващо пускане.",
+    "confirmCostAi": "Това може да използва до {serper} заявки към Serper и {ai} към OpenAI. Кешираните търсения са безплатни.",
+    "confirmCostGoogle": "Това използва Google Books / Open Library без платени заявки.",
+    "confirmAction": "Изтегли корици",
+    "processing": "Изтегляне на корици… {done} от {total}",
+    "cancel": "Отказ",
+    "stopRequested": "Спиране след текущата партида…",
+    "summaryUpdated": "{count} обновени",
+    "summaryReview": "{count} за преглед",
+    "summaryNoMatch": "{count} без съвпадение",
+    "summaryFailed": "{count} неуспешни",
+    "reviewButton": "Прегледай кориците ({count})",
+    "reviewTitle": "Преглед на предложени корици",
+    "reviewEmpty": "Няма корици за преглед.",
+    "useCover": "Използвай тази корица",
+    "skip": "Пропусни",
+    "applying": "Прилагане…",
+    "applyFailed": "Корицата не можа да бъде изтеглена. Опитайте друг вариант.",
+    "close": "Затвори",
+    "selectBook": "Избери {title}",
+    "candidateAlt": "Предложена корица {index} за {title}",
+    "batchError": "Кориците не можаха да бъдат изтеглени. Проверете връзката и опитайте отново."
   }
 }

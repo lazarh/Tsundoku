@@ -8,6 +8,7 @@ import {
   Download,
   Heart,
   Home,
+  Image as ImageIcon,
   Layers,
   ListOrdered,
   Menu,
@@ -19,6 +20,7 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
+import { coverSelectionKey, COVER_SELECTION_EVENT } from "@/lib/cover-fetch";
 import {
   FamilyMenu,
   type FamilyOption,
@@ -48,6 +50,11 @@ const secondaryNav: NavItem[] = [
   { key: "statistics", href: "/statistics", icon: BarChart3 },
   { key: "export", href: "/export", icon: Download },
   { key: "backupRestore", href: "/backup-restore", icon: DatabaseBackup },
+  {
+    key: "fetchCovers",
+    href: "/catalogue?cover=missing&view=tiles&select=1",
+    icon: ImageIcon,
+  },
 ];
 
 export function AppShell({
@@ -76,7 +83,19 @@ export function AppShell({
       <Link
         key={item.key}
         href={item.href}
-        onClick={() => setOpen(false)}
+        onClick={() => {
+          if (item.key === "fetchCovers" && currentFamilyId) {
+            try {
+              window.sessionStorage.removeItem(
+                coverSelectionKey(currentFamilyId),
+              );
+              window.dispatchEvent(new Event(COVER_SELECTION_EVENT));
+            } catch {
+              // Ignore storage failures.
+            }
+          }
+          setOpen(false);
+        }}
         className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
           isActive(item.href)
             ? "bg-primary/10 font-medium text-primary"

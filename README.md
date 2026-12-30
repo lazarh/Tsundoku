@@ -185,7 +185,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - **M3 — Series:** done (series CRUD, contiguous slots, drag-and-drop reordering, total management).
 - **M4 — Lists & Marketplace:** done (wishlists with promotion, sell/exchange listings, archive view, archive-on-dispose).
 - **M5 — Scanning & Metadata:** done (camera scanning with ZXing, ISBN validation/normalization, Google Books API with Open Library fallback, duplicate detection, batch queue, manual ISBN/title search, cover auto-fetch and upload).
-- **M6 — Analytics & Data:** done (statistics with catalogue filters, CSV export, owner-only JSON backup/restore).
+- **M6 — Analytics & Data:** done (statistics with catalogue filters, CSV export, owner-only JSON backup/restore, bulk missing-cover fetch with review candidates).
 - **M7 — Release Prep:** done (loading/error states, scan shortcut, validation tests, documentation).
 
 ## Known Limitations
@@ -195,6 +195,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - Cobiss remains unsupported directly: its catalogue is behind an Anubis bot challenge and cannot be scraped server-side.
 - Camera scanning requires HTTPS (or localhost); plain-HTTP origins do not expose `getUserMedia`.
 - Batch scanning queues items for one-at-a-time review or a bulk **Create all books** action; saving one item keeps the rest of the queue intact. Bulk creation skips duplicate ISBNs and items without metadata.
+- Fetch covers (sidebar Data) opens the catalogue in tile selection mode filtered to books without covers, fetches covers through the configured metadata provider (Serper + AI by default), and presents ambiguous matches for review. Runs are capped at 20 books each and show the estimated API usage before starting.
 - Backup covers database records only; image files stay in `IMAGES_DIR`.
 - **Archive & restore:** archived books can be restored from the Archive page back into the library with their snapshot fields, cover, status and authors.
 

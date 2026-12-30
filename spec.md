@@ -187,7 +187,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 
 ### Catalogue (Browse / Search / Filter / Sort)
 * **Global Search:** `title`, `author` (primary name or alias), `publisher`, ISBN/ISSN, `shelfLocation`.
-* **Filters:** Author, publication year, publisher, collection, condition, read status, language, format, media type, and status (`CATALOGUE`, `WISHLIST`, `FOR_SALE`).
+* **Filters:** Author, publication year, publisher, collection, condition, read status, language, format, media type, cover state (`missing`, `with cover`), and status (`CATALOGUE`, `WISHLIST`, `FOR_SALE`).
 * **Sort Options:** Title, author, publication year, date added, condition, read status.
 * **List Item UI:** Cover thumbnail, title, author, year, collection badges.
 * **View Mode:** Cover tiles are the default; switch to list rows with the List/Tiles toggle. The chosen view is saved on the user's account (`catalogueView`) and restored on later visits. `view=list|tiles` in the URL overrides it for that request (e.g. shared links). Tile view shows cover/placeholder, title, status, author/year and publisher. The current view is preserved across filtering, sorting, pagination and reset.
@@ -235,6 +235,15 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Columns:** All `Book` fields + comma-joined collection names + comma-joined series names.
 * One row per active `Book`; archived books excluded; images excluded.
 * Downloaded via the browser; no third-party library.
+
+### Fetch Covers
+* **Entry:** Sidebar Data → Fetch covers opens `/catalogue?cover=missing&view=tiles&select=1`: tile view filtered to books without a cover, with all matching books selected across pages.
+* **Selection:** Selection persists across filtering, sorting and pagination via browser session storage. Users can deselect individual books, select all shown, clear the selection, and switch the cover filter to `with cover` or all to include books that already have covers.
+* **Lookup:** Each selected book is looked up via the existing metadata pipeline (ISBN first, otherwise title + authors), respecting the user's metadata mode (Serper + AI default, Google Books/Open Library when selected). Lookups are logged to the user's AI usage with kind `cover`; cached lookups make no external calls.
+* **Matching:** ISBN match or strong title + author match downloads and saves the cover automatically via the SSRF-safe image downloader. Ambiguous results are not written; up to 5 ranked candidate covers are returned for manual review. Books with no results are reported as no match.
+* **Guardrails:** A confirmation dialog shows the selected count and estimated external calls. Each run processes at most 20 books in chunks of 5, with progress and cancel between chunks; remaining selected books can be continued in further runs.
+* **Review:** A drawer lists uncertain books with candidate cover thumbnails; the user can apply a candidate or skip. Applied candidates are downloaded and saved as the book's cover.
+* **Cover filter exposures:** The catalogue `cover=missing|with` filter can also be used outside selection mode for normal browsing.
 
 ### Settings
 * **Language:** English / Български (persisted per user).
@@ -305,7 +314,7 @@ The `Condition` dropdown shows the following descriptions verbatim:
 ## 12. Error Handling & UX Rules
 
 * **Confirmations:** Display confirmation dialogs for all destructive actions (delete collection/series/wishlist/listing, archive, author merge, restore).
-* **Constraints:** No bulk operations outside the batch-scan queue ("Create all books"), and no undo functionality.
+* **Constraints:** No bulk operations outside the batch-scan queue ("Create all books") and the capped cover-fetch workflow (max 20 books per run, with confirmation), and no undo functionality.
 * **Form Validation:** Enforce required fields (`Title`, at least one `Author`, `Language`) before saving.
 * **Search Fallbacks:** Exhaust the provider fallback chain on search failures; if all providers fail, gracefully fall back to manual entry.
 * **Invitations:** Expired or revoked invitations show a clear "invitation no longer valid" state; invitations are single-use.

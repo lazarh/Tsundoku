@@ -3,8 +3,11 @@ import { BookOpen, ScanLine } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { CatalogueViewToggle, type CatalogueView } from "@/components/catalogue-view-toggle";
+import { BookTile, type TileBook } from "@/components/catalogue/book-tile";
+import { CoverFetchController } from "@/components/catalogue/cover-fetch-controller";
 import { prisma } from "@/lib/db";
 import { getFamilyContext } from "@/lib/family";
+import { isAiMetadataConfigured } from "@/lib/metadata-ai";
 import { LANGUAGES } from "@/lib/languages";
 import {
   CONDITION_OPTIONS,
@@ -67,6 +70,10 @@ export default async function CataloguePage({
       ? requestedView
       : savedView;
   const showTiles = currentView === "tiles";
+  const coverFilter = single(sp.cover);
+  const cover =
+    coverFilter === "missing" || coverFilter === "with" ? coverFilter : "";
+  const selectionMode = showTiles && single(sp.select) === "1";
 
   const where: Prisma.BookWhereInput = { familyId };
 
@@ -94,6 +101,8 @@ export default async function CataloguePage({
   if ((CONDITION_VALUES as readonly string[]).includes(condition)) {
     where.condition = condition as BookCondition;
   }
+  if (cover === "missing") where.coverPath = null;
+  else if (cover === "with") where.coverPath = { not: null };
   if (read === "read") where.readStatus = true;
   if (read === "unread") where.readStatus = false;
   if (collectionId) where.collections = { some: { collectionId } };
@@ -187,6 +196,24 @@ export default async function CataloguePage({
     return option ? enums(`${namespace[value]}.${option.key}`) : value;
   };
 
+  const tileBooks: TileBook[] = visible.map((book) => ({
+    id: book.id,
+    title: book.title,
+    coverPath: book.coverPath,
+    mediaType: book.mediaType,
+    statusClass: statusClasses[book.status] ?? "",
+    statusLabel: optionLabel(book.status),
+    authorsLabel:
+      book.authors.map((entry) => entry.author.name).join(", ") ||
+      t("unknownAuthor"),
+    publicationYear: book.publicationYear,
+    publisher: book.publisher,
+  }));
+  const matchingIds = books.map((book) => book.id);
+  const paidLookup =
+    isAiMetadataConfigured() &&
+    (session?.user.metadataMode ?? "serper") !== "google";
+
   function pageHref(targetPage: number) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(sp)) {
@@ -201,11 +228,17 @@ export default async function CataloguePage({
   function viewHref(nextView: CatalogueView) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(sp)) {
-      if (key !== "view" && typeof value === "string" && value) {
+      if (
+        key !== "view" &&
+        key !== "select" &&
+        typeof value === "string" &&
+        value
+      ) {
         query.set(key, value);
       }
     }
     query.set("view", nextView);
+    if (nextView === "tiles" && selectionMode) query.set("select", "1");
     return `/catalogue?${query.toString()}`;
   }
 
@@ -213,9 +246,13 @@ export default async function CataloguePage({
     requestedView === "list" || requestedView === "tiles"
       ? requestedView
       : null;
-  const resetHref = explicitView
-    ? `/catalogue?view=${explicitView}`
-    : "/catalogue";
+  const resetParams = new URLSearchParams();
+  if (explicitView) resetParams.set("view", explicitView);
+  else if (selectionMode) resetParams.set("view", "tiles");
+  if (cover) resetParams.set("cover", cover);
+  if (selectionMode) resetParams.set("select", "1");
+  const resetHref =
+    resetParams.size > 0 ? `/catalogue?${resetParams.toString()}` : "/catalogue";
 
   const inputClass =
     "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary";
@@ -253,6 +290,7 @@ export default async function CataloguePage({
 
       <form className="space-y-3 rounded-xl border border-border bg-card p-4">
         <input type="hidden" name="view" value={currentView} />
+        {selectionMode && <input type="hidden" name="select" value="1" />}
         <div className="flex flex-wrap gap-2">
           <input
             name="q"
@@ -318,6 +356,12 @@ export default async function CataloguePage({
                 {enums(`condition.${option.key}`)}
               </option>
             ))}
+          </select>
+
+          <select name="cover" defaultValue={cover} className={inputClass}>
+            <option value="">{t("cover")}: {t("all")}</option>
+            <option value="missing">{t("coverMissing")}</option>
+            <option value="with">{t("coverWith")}</option>
           </select>
 
           <select name="read" defaultValue={read} className={inputClass}>
@@ -387,55 +431,20 @@ export default async function CataloguePage({
           <p className="mt-3 text-sm text-muted-foreground">{t("empty")}</p>
         </div>
       ) : showTiles ? (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {visible.map((book) => (
-            <li key={book.id} className="min-w-0">
-              <Link
-                href={`/catalogue/${book.id}`}
-                className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/50 hover:shadow-sm"
-              >
-                <div className="aspect-[2/3] w-full overflow-hidden bg-muted">
-                  {book.coverPath ? (
-                    <img
-                      src={`/api/images/${book.coverPath}`}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
-                      {book.mediaType === "BOOK"
-                        ? "BK"
-                        : book.mediaType.slice(0, 2)}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-1 flex-col gap-1.5 p-3">
-                  <p className="line-clamp-2 text-sm font-medium group-hover:underline">
-                    {book.title}
-                  </p>
-                  <span
-                    className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-medium ${statusClasses[book.status] ?? ""}`}
-                  >
-                    {optionLabel(book.status)}
-                  </span>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
-                    {book.authors
-                      .map((entry) => entry.author.name)
-                      .join(", ") || t("unknownAuthor")}
-                    {book.publicationYear
-                      ? ` · ${book.publicationYear}`
-                      : ""}
-                  </p>
-                  {book.publisher && (
-                    <p className="mt-auto truncate text-[11px] text-muted-foreground">
-                      {book.publisher}
-                    </p>
-                  )}
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        selectionMode ? (
+          <CoverFetchController
+            familyId={familyId}
+            visibleBooks={tileBooks}
+            matchingIds={matchingIds}
+            paidLookup={paidLookup}
+          />
+        ) : (
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {tileBooks.map((book) => (
+              <BookTile key={book.id} book={book} />
+            ))}
+          </ul>
+        )
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {visible.map((book) => (

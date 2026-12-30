@@ -17,7 +17,8 @@
     "backupRestore": "Backup/Restore",
     "settings": "Settings",
     "profile": "Profile",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "fetchCovers": "Fetch covers"
   },
   "common": {
     "save": "Save",
@@ -212,7 +213,10 @@
     "viewList": "List view",
     "viewTiles": "Tile view",
     "viewListShort": "List",
-    "viewTilesShort": "Tiles"
+    "viewTilesShort": "Tiles",
+    "cover": "Cover",
+    "coverMissing": "Missing",
+    "coverWith": "Has cover"
   },
   "book": {
     "newTitle": "Add book",
@@ -619,5 +623,39 @@
       "notFound": "That family no longer exists.",
       "failed": "Could not switch family. Please try again."
     }
+  },
+  "coverFetch": {
+    "selectedCount": "{count} selected",
+    "costAi": "Up to 2 Serper requests + 1 OpenAI call per uncached book. Cached lookups are free.",
+    "costGoogle": "Uses Google Books / Open Library (no paid API calls).",
+    "runLimit": "Up to 20 books per run.",
+    "selectAll": "Select all shown",
+    "clear": "Clear selection",
+    "fetch": "Fetch covers",
+    "continue": "Continue ({count} remaining)",
+    "confirmTitle": "Fetch covers for {count} books?",
+    "confirmBody": "Look up and download covers for the selected books.",
+    "confirmRemaining": "{count} other selected books stay selected for the next run.",
+    "confirmCostAi": "This can use up to {serper} Serper requests and {ai} OpenAI calls. Cached lookups are free.",
+    "confirmCostGoogle": "This uses Google Books / Open Library and no paid API calls.",
+    "confirmAction": "Fetch covers",
+    "processing": "Fetching covers… {done} of {total}",
+    "cancel": "Cancel",
+    "stopRequested": "Stopping after this batch…",
+    "summaryUpdated": "{count} updated",
+    "summaryReview": "{count} to review",
+    "summaryNoMatch": "{count} no match",
+    "summaryFailed": "{count} failed",
+    "reviewButton": "Review covers ({count})",
+    "reviewTitle": "Review cover candidates",
+    "reviewEmpty": "No covers to review.",
+    "useCover": "Use this cover",
+    "skip": "Skip",
+    "applying": "Applying…",
+    "applyFailed": "Could not download that cover. Try another candidate.",
+    "close": "Close",
+    "selectBook": "Select {title}",
+    "candidateAlt": "Candidate cover {index} for {title}",
+    "batchError": "Could not fetch covers. Check your connection and try again."
   }
 }
