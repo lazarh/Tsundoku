@@ -1,16 +1,54 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { isAppAdmin } from "@/lib/app-admin";
 import { prisma } from "@/lib/db";
 
-/** Returns true when the user is an owner or admin of the family/organization. */
+export type FamilySummary = {
+  id: string;
+  name: string;
+  bookCount: number;
+  memberCount: number;
+};
+
+/** Lists every family in the app with basic counts (for app admins). */
+export async function listAllFamilies(): Promise<FamilySummary[]> {
+  const organizations = await prisma.organization.findMany({
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      name: true,
+      _count: { select: { books: true, members: true } },
+    },
+  });
+
+  return organizations.map((organization) => ({
+    id: organization.id,
+    name: organization.name,
+    bookCount: organization._count.books,
+    memberCount: organization._count.members,
+  }));
+}
+
+/**
+ * Returns true when the user is an owner or admin of the family/organization.
+ * App administrators (APP_ADMIN_EMAILS) count as admins for every family.
+ */
 export async function isFamilyOwnerOrAdmin(
   familyId: string,
   userId: string,
 ): Promise<boolean> {
-  const member = await prisma.member.findFirst({
-    where: { organizationId: familyId, userId },
-    select: { role: true },
-  });
+  const [member, user] = await Promise.all([
+    prisma.member.findFirst({
+      where: { organizationId: familyId, userId },
+      select: { role: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true },
+    }),
+  ]);
+
+  if (isAppAdmin(user?.email)) return true;
   if (!member) return false;
 
   return member.role

@@ -49,10 +49,12 @@ An application for cataloguing books, magazines, and other printed media, suppor
 
 * **Registration/Login:** Email + password via better-auth. (OAuth deferred.) When `REGISTRATION_INVITE_CODE` is configured, sign-up requires the matching invitation code; otherwise registration is open.
 * **Family:** A better-auth *organization*. The first registered user creates a family (optionally naming it) and becomes its **Owner**. A user belongs to exactly one family in Phase 1.
+* **App administrator:** Account emails listed in the deployment's `APP_ADMIN_EMAILS` environment variable (comma-separated) can choose and switch the active family to any family in the app, including families they are not a member of. They get a family menu in the sidebar, a **Switch family** section in Settings, and a family picker on Onboarding when no family is active; the selection is stored on their session and applies across the app. They count as owner/admin for family cleanup.
 * **Invitations:** The Owner invites another user by email. The invitation is `PENDING` until the recipient registers (or logs in) and accepts; expired or revoked invitations cannot be accepted. On acceptance the user becomes a **Member** of the family.
 * **Roles:**
   * **Owner:** Invite/remove members, backup/restore, all regular actions.
   * **Member:** All regular actions; cannot invite/remove members or run restore.
+  * **App administrator:** May switch to any family in the app; sees the same family UI/data for the selected family.
 * **Scope:** All library data (books, collections, series, wishlists, listings, authors, archive) is family-scoped and shared equally among members. Nothing is user-private except the profile display name.
 * **Profile:** Editable display name plus basic personal statistics (e.g., items added by that user). Family owners/admins also get a **Clean up books** action that permanently deletes all books in the family (catalogue, wishlist, for sale) after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept, and unreferenced cover files are removed.
 
@@ -236,6 +238,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 ### Settings
 * **Language:** English / Български (persisted per user).
 * **Theme:** System / Light / Dark toggle (persisted per user).
+* **Switch family (app administrators):** Searchable list of all families in the app with current-family marker and one-click switching. App administrators also get a family dropdown in the sidebar and a family picker on Onboarding when no family is active.
 
 ### User Profile
 * Editable display name and basic personal statistics (e.g., items added by the user).

@@ -1,5 +1,6 @@
 import { redirect } from "@/i18n/navigation";
-import { getFamilyContext } from "@/lib/family";
+import { isAppAdmin } from "@/lib/app-admin";
+import { getFamilyContext, listAllFamilies } from "@/lib/family";
 import { prisma } from "@/lib/db";
 import { OnboardingClient } from "@/components/onboarding/onboarding-client";
 
@@ -18,11 +19,14 @@ export default async function OnboardingPage({
   // `listUserInvitations` demands a verified email, and Phase 1 has no
   // verification flow. `acceptInvitation` still checks that the session
   // email matches the invitation recipient.
-  const invitations = await prisma.invitation.findMany({
-    where: { email: session.user.email, status: "pending" },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, email: true, organizationId: true, expiresAt: true },
-  });
+  const [invitations, appAdminFamilies] = await Promise.all([
+    prisma.invitation.findMany({
+      where: { email: session.user.email, status: "pending" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, email: true, organizationId: true, expiresAt: true },
+    }),
+    isAppAdmin(session.user.email) ? listAllFamilies() : Promise.resolve([]),
+  ]);
 
   const organizations = await prisma.organization.findMany({
     where: { id: { in: invitations.map((invitation) => invitation.organizationId) } },
@@ -44,6 +48,7 @@ export default async function OnboardingPage({
           email: invitation.email,
           expiresAt: invitation.expiresAt.toISOString(),
         }))}
+        appAdminFamilies={appAdminFamilies}
       />
     </div>
   );

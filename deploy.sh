@@ -19,6 +19,7 @@
 #   OPENAI_API_KEY=...
 #   OPENAI_MODEL=gpt-4o-mini
 #   REGISTRATION_INVITE_CODE=...
+#   APP_ADMIN_EMAILS=admin@example.com
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -44,6 +45,7 @@ OPENAI_API_KEY="${OPENAI_API_KEY:-}"
 OPENAI_MODEL="${OPENAI_MODEL:-gpt-4o-mini}"
 OPENAI_BASE_URL="${OPENAI_BASE_URL:-}"
 REGISTRATION_INVITE_CODE="${REGISTRATION_INVITE_CODE:-}"
+APP_ADMIN_EMAILS="${APP_ADMIN_EMAILS:-}"
 BUILD_ONLY="${BUILD_ONLY:-0}"
 
 SWARM_STATE="$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || echo unknown)"
@@ -105,6 +107,7 @@ APP_IMAGE="${IMAGE_BASE}:${TAG}" \
   OPENAI_MODEL="$OPENAI_MODEL" \
   OPENAI_BASE_URL="$OPENAI_BASE_URL" \
   REGISTRATION_INVITE_CODE="$REGISTRATION_INVITE_CODE" \
+  APP_ADMIN_EMAILS="$APP_ADMIN_EMAILS" \
   docker stack deploy --with-registry-auth --resolve-image never -c stack.yml "$STACK"
 
 echo "==> waiting for the app to converge (migrations run on startup)"

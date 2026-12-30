@@ -67,6 +67,7 @@ Invitations are emailed when SMTP is configured; otherwise the invitation link i
 | `AUTH_SECRET` | Secret for better-auth sessions (32+ random bytes) |
 | `NEXT_PUBLIC_APP_URL` | Public base URL of the app |
 | `REGISTRATION_INVITE_CODE` | Optional; when set, sign-up requires this invitation code |
+| `APP_ADMIN_EMAILS` | Optional comma-separated account emails that can switch the active family to any family in the app |
 | `IMAGES_DIR` | Directory for cover/gallery images (default `./data/images`) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Optional SMTP for invitation emails |
 | `GOOGLE_BOOKS_API_KEY` | Google Books API key (Google Books metadata mode) |
@@ -96,6 +97,7 @@ The stack lives in [`stack.yml`](./stack.yml) and is self-contained: the app con
    - `OPENAI_API_KEY=<key>`
    - optionally `OPENAI_MODEL`, `OPENAI_BASE_URL`
    - `REGISTRATION_INVITE_CODE=<code>` (optional; restricts sign-up)
+   - `APP_ADMIN_EMAILS=<emails>` (optional; comma-separated app administrators)
    - optionally `APP_PORT`, `DB_NODE`, `APP_NODE`, `APP_IMAGE`
    - `DB_NODE`/`APP_NODE` must be **Swarm node hostnames** from `docker node ls` (e.g. `dev`), not DNS names like `dev.house.local` — a mismatch leaves Postgres Pending.
 3. The external secrets `tsundoku_db_password` and `tsundoku_auth_secret` must exist (deploy once with `./deploy.sh`, or create them with `docker secret create`).
@@ -135,6 +137,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 ## Features
 
 - Family library with invitation-based membership (Owner/Member), with optional invite-code-gated registration.
+- **App administrator family switcher:** accounts listed in `APP_ADMIN_EMAILS` can switch the active family to any family in the app from the sidebar family menu, Settings, or the onboarding screen.
 - Books, magazines, comics: full metadata, condition, shelf location, signed/read state, acquisitions, cover upload/auto-fetch.
 - Collections, series with contiguous slots and drag-and-drop reordering, wishlists with promotion, sell/exchange listings.
 - Authors with aliases and merge.

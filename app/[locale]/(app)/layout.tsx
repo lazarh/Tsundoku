@@ -1,6 +1,7 @@
 import { redirect } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
-import { getFamilyContext } from "@/lib/family";
+import { getFamilyContext, listAllFamilies } from "@/lib/family";
+import { isAppAdmin } from "@/lib/app-admin";
 import { AppShell } from "@/components/app-shell";
 
 export default async function ProtectedLayout({
@@ -16,10 +17,23 @@ export default async function ProtectedLayout({
   if (!session) return redirect({ href: "/sign-in", locale });
   if (!familyId) return redirect({ href: "/onboarding", locale });
 
-  const family = await prisma.organization.findUnique({
-    where: { id: familyId },
-    select: { name: true },
-  });
+  const appAdmin = isAppAdmin(session.user.email);
+  const [family, families] = await Promise.all([
+    prisma.organization.findUnique({
+      where: { id: familyId },
+      select: { name: true },
+    }),
+    appAdmin ? listAllFamilies() : Promise.resolve([]),
+  ]);
 
-  return <AppShell familyName={family?.name ?? ""}>{children}</AppShell>;
+  return (
+    <AppShell
+      familyName={family?.name ?? ""}
+      currentFamilyId={familyId}
+      isAppAdmin={appAdmin}
+      families={families}
+    >
+      {children}
+    </AppShell>
+  );
 }

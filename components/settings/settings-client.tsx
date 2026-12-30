@@ -5,6 +5,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import { useState } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import {
+  FamilySwitcher,
+  type FamilyOption,
+} from "@/components/family-switcher";
 import { authClient } from "@/lib/auth-client";
 import { useMounted } from "@/lib/use-mounted";
 
@@ -25,12 +29,16 @@ type Invitation = {
 export function SettingsClient({
   familyId,
   familyName,
+  isAppAdmin,
+  allFamilies,
   canInvite,
   members,
   invitations,
 }: {
   familyId: string;
   familyName: string;
+  isAppAdmin: boolean;
+  allFamilies: FamilyOption[];
   canInvite: boolean;
   members: Member[];
   invitations: Invitation[];
@@ -80,6 +88,21 @@ export function SettingsClient({
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+
+      {isAppAdmin && (
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold">{t("switchFamily")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("switchFamilyDescription")}
+          </p>
+          <div className="mt-4">
+            <FamilySwitcher
+              families={allFamilies}
+              currentFamilyId={familyId}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="text-sm font-semibold">{t("language")}</h2>

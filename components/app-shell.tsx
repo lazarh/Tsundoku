@@ -19,6 +19,10 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
+import {
+  FamilyMenu,
+  type FamilyOption,
+} from "@/components/family-switcher";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/user-menu";
@@ -48,9 +52,15 @@ const secondaryNav: NavItem[] = [
 
 export function AppShell({
   familyName,
+  currentFamilyId,
+  isAppAdmin = false,
+  families = [],
   children,
 }: {
   familyName: string;
+  currentFamilyId?: string | null;
+  isAppAdmin?: boolean;
+  families?: FamilyOption[];
   children: React.ReactNode;
 }) {
   const t = useTranslations("nav");
@@ -95,10 +105,21 @@ export function AppShell({
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-border px-4">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold tracking-tight">Tsundoku</p>
-            <p className="truncate text-xs text-muted-foreground">{familyName}</p>
-          </div>
+          {isAppAdmin ? (
+            <FamilyMenu
+              families={families}
+              currentFamilyId={currentFamilyId}
+              currentFamilyName={familyName}
+              onSuccess={() => setOpen(false)}
+            />
+          ) : (
+            <div className="min-w-0">
+              <p className="text-sm font-semibold tracking-tight">Tsundoku</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {familyName}
+              </p>
+            </div>
+          )}
           <button
             type="button"
             className="rounded-md p-1 text-muted-foreground hover:bg-muted md:hidden"

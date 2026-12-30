@@ -113,7 +113,9 @@
     "accept": "Accept",
     "reject": "Decline",
     "invitedTo": "You were invited to join \"{family}\".",
-    "signedInAs": "Signed in as {email}"
+    "signedInAs": "Signed in as {email}",
+    "appAdminTitle": "App administrator: switch to a family",
+    "appAdminDescription": "You can open any family in the app. Choose one below, or create a new family."
   },
   "home": {
     "title": "Home",
@@ -426,7 +428,9 @@
     "inviteFailed": "Could not create the invitation.",
     "ownerOnly": "Only the family owner can invite members.",
     "roleOwner": "Owner",
-    "roleMember": "Member"
+    "roleMember": "Member",
+    "switchFamily": "Switch family",
+    "switchFamilyDescription": "As an app administrator, choose which family to open. The whole app will use the selected family."
   },
   "profile": {
     "title": "Profile",
@@ -593,6 +597,22 @@
       "images": "images",
       "chat": "chat",
       "vision": "vision"
+    }
+  },
+  "familySwitcher": {
+    "searchPlaceholder": "Search families…",
+    "empty": "No families found.",
+    "current": "Current",
+    "switch": "Switch",
+    "switching": "Switching…",
+    "switchTo": "Switch to {name}",
+    "menuLabel": "Switch family",
+    "familyMeta": "{books} books · {members} members",
+    "errors": {
+      "session": "Your session expired. Sign in again.",
+      "forbidden": "Only app administrators can switch families.",
+      "notFound": "That family no longer exists.",
+      "failed": "Could not switch family. Please try again."
     }
   }
 }

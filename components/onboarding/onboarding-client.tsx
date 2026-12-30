@@ -4,6 +4,10 @@ import { Check, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { useRouter } from "@/i18n/navigation";
+import {
+  FamilySwitcher,
+  type FamilyOption,
+} from "@/components/family-switcher";
 import { authClient } from "@/lib/auth-client";
 
 type Invitation = {
@@ -16,9 +20,11 @@ type Invitation = {
 export function OnboardingClient({
   email,
   invitations,
+  appAdminFamilies,
 }: {
   email: string;
   invitations: Invitation[];
+  appAdminFamilies: FamilyOption[];
 }) {
   const t = useTranslations("onboarding");
   const router = useRouter();
@@ -102,6 +108,18 @@ export function OnboardingClient({
           {t("signedInAs", { email })}
         </p>
       </div>
+
+      {appAdminFamilies.length > 0 && (
+        <section className="rounded-xl border border-border bg-card p-5">
+          <h2 className="text-sm font-semibold">{t("appAdminTitle")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("appAdminDescription")}
+          </p>
+          <div className="mt-4">
+            <FamilySwitcher families={appAdminFamilies} />
+          </div>
+        </section>
+      )}
 
       {invitations.length > 0 && (
         <section className="rounded-xl border border-border bg-card p-5">

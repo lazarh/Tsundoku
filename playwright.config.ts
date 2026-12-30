@@ -18,6 +18,12 @@ export default defineConfig({
     env: {
       ...process.env,
       E2E_DISABLE_RATE_LIMIT: "1",
+      APP_ADMIN_EMAILS: [
+        "e2e-app-admin@example.com",
+        process.env.APP_ADMIN_EMAILS,
+      ]
+        .filter(Boolean)
+        .join(","),
     } as Record<string, string>,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

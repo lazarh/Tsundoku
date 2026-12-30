@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/db";
-import { getFamilyContext } from "@/lib/family";
+import { isAppAdmin } from "@/lib/app-admin";
+import { getFamilyContext, listAllFamilies } from "@/lib/family";
 import { SettingsClient } from "@/components/settings/settings-client";
 
 export default async function SettingsPage() {
@@ -10,30 +11,33 @@ export default async function SettingsPage() {
     return null;
   }
 
-  const [family, membership, members, invitations] = await Promise.all([
-    prisma.organization.findUnique({
-      where: { id: familyId },
-      select: { name: true },
-    }),
-    prisma.member.findFirst({
-      where: { organizationId: familyId, userId: session.user.id },
-      select: { role: true },
-    }),
-    prisma.member.findMany({
-      where: { organizationId: familyId },
-      orderBy: { createdAt: "asc" },
-      include: {
-        user: {
-          select: { name: true, email: true, displayName: true },
+  const appAdmin = isAppAdmin(session.user.email);
+  const [family, membership, members, invitations, allFamilies] =
+    await Promise.all([
+      prisma.organization.findUnique({
+        where: { id: familyId },
+        select: { name: true },
+      }),
+      prisma.member.findFirst({
+        where: { organizationId: familyId, userId: session.user.id },
+        select: { role: true },
+      }),
+      prisma.member.findMany({
+        where: { organizationId: familyId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          user: {
+            select: { name: true, email: true, displayName: true },
+          },
         },
-      },
-    }),
-    prisma.invitation.findMany({
-      where: { organizationId: familyId, status: "pending" },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, email: true, role: true, expiresAt: true },
-    }),
-  ]);
+      }),
+      prisma.invitation.findMany({
+        where: { organizationId: familyId, status: "pending" },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, email: true, role: true, expiresAt: true },
+      }),
+      appAdmin ? listAllFamilies() : Promise.resolve([]),
+    ]);
 
   const t = await getTranslations("settings");
 
@@ -41,6 +45,8 @@ export default async function SettingsPage() {
     <SettingsClient
       familyId={familyId}
       familyName={family?.name ?? ""}
+      isAppAdmin={appAdmin}
+      allFamilies={allFamilies}
       canInvite={membership?.role === "owner"}
       members={members.map((member) => ({
         id: member.id,
