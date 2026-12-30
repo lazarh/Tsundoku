@@ -1,5 +1,5 @@
 import type { BookStatus, BookCondition, BookFormat, MediaType, Prisma } from "@prisma/client";
-import { BookOpen, ScanLine } from "lucide-react";
+import { BookOpen, LayoutGrid, List, ScanLine } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link, redirect } from "@/i18n/navigation";
 import { prisma } from "@/lib/db";
@@ -58,6 +58,7 @@ export default async function CataloguePage({
   const sort = single(sp.sort) || "added";
   const order = single(sp.order) || (sort === "added" ? "desc" : "asc");
   const page = Math.max(1, Number.parseInt(single(sp.page), 10) || 1);
+  const showTiles = single(sp.view) === "tiles";
 
   const where: Prisma.BookWhereInput = { familyId };
 
@@ -189,6 +190,20 @@ export default async function CataloguePage({
     return `/catalogue?${query.toString()}`;
   }
 
+  function viewHref(nextView: "list" | "tiles") {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(sp)) {
+      if (key !== "view" && typeof value === "string" && value) {
+        query.set(key, value);
+      }
+    }
+    if (nextView === "tiles") query.set("view", "tiles");
+    const queryString = query.toString();
+    return queryString ? `/catalogue?${queryString}` : "/catalogue";
+  }
+
+  const resetHref = showTiles ? "/catalogue?view=tiles" : "/catalogue";
+
   const inputClass =
     "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary";
 
@@ -202,6 +217,40 @@ export default async function CataloguePage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t("viewMode")}
+            className="inline-flex items-center rounded-md border border-border p-0.5"
+          >
+            <Link
+              href={viewHref("list")}
+              aria-label={t("viewList")}
+              aria-current={!showTiles ? "page" : undefined}
+              title={t("viewList")}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                !showTiles
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              <List className="h-4 w-4" />
+              <span className="hidden sm:inline">{t("viewListShort")}</span>
+            </Link>
+            <Link
+              href={viewHref("tiles")}
+              aria-label={t("viewTiles")}
+              aria-current={showTiles ? "page" : undefined}
+              title={t("viewTiles")}
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                showTiles
+                  ? "bg-primary/10 text-primary"
+                  : "text-muted-foreground hover:bg-muted"
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+              <span className="hidden sm:inline">{t("viewTilesShort")}</span>
+            </Link>
+          </div>
           <Link
             href="/scan"
             className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-muted"
@@ -219,6 +268,7 @@ export default async function CataloguePage({
       </div>
 
       <form className="space-y-3 rounded-xl border border-border bg-card p-4">
+        {showTiles && <input type="hidden" name="view" value="tiles" />}
         <div className="flex flex-wrap gap-2">
           <input
             name="q"
@@ -233,7 +283,7 @@ export default async function CataloguePage({
             {common("search")}
           </button>
           <Link
-            href="/catalogue"
+            href={resetHref}
             className="rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted"
           >
             {common("reset")}
@@ -352,6 +402,56 @@ export default async function CataloguePage({
           <BookOpen className="mx-auto h-6 w-6 text-muted-foreground" />
           <p className="mt-3 text-sm text-muted-foreground">{t("empty")}</p>
         </div>
+      ) : showTiles ? (
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          {visible.map((book) => (
+            <li key={book.id} className="min-w-0">
+              <Link
+                href={`/catalogue/${book.id}`}
+                className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/50 hover:shadow-sm"
+              >
+                <div className="aspect-[2/3] w-full overflow-hidden bg-muted">
+                  {book.coverPath ? (
+                    <img
+                      src={`/api/images/${book.coverPath}`}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-xs font-medium text-muted-foreground">
+                      {book.mediaType === "BOOK"
+                        ? "BK"
+                        : book.mediaType.slice(0, 2)}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col gap-1.5 p-3">
+                  <p className="line-clamp-2 text-sm font-medium group-hover:underline">
+                    {book.title}
+                  </p>
+                  <span
+                    className={`w-fit rounded-full px-2 py-0.5 text-[10px] font-medium ${statusClasses[book.status] ?? ""}`}
+                  >
+                    {optionLabel(book.status)}
+                  </span>
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {book.authors
+                      .map((entry) => entry.author.name)
+                      .join(", ") || t("unknownAuthor")}
+                    {book.publicationYear
+                      ? ` · ${book.publicationYear}`
+                      : ""}
+                  </p>
+                  {book.publisher && (
+                    <p className="mt-auto truncate text-[11px] text-muted-foreground">
+                      {book.publisher}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {visible.map((book) => (

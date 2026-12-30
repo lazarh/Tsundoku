@@ -106,3 +106,68 @@ test("recent additions show uploaded covers", async ({ page }) => {
   await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
   await expect(page.getByRole("heading", { name: "Covered Book" })).toBeVisible();
 });
+
+test("catalogue switches between list and tile views", async ({ page }) => {
+  const stamp = Date.now();
+  const email = `catalogue-view-${stamp}@example.com`;
+  const title = `Tile View Book ${stamp}`;
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("View Reader");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/);
+
+  await page.getByPlaceholder("Family name").fill(`View Family ${stamp}`);
+  await page.getByRole("button", { name: "Create family" }).click();
+  await expect(page).toHaveURL(/\/home$/);
+
+  await page.goto("/catalogue/new");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/^Title/).fill(title);
+  await page.getByLabel("Author(s)").fill("Tile Author");
+  await page.getByRole("button", { name: "Save book" }).click();
+  await expect(page).not.toHaveURL(/\/catalogue\/new$/);
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+  await page.goto("/catalogue");
+  await expect(page.getByRole("link", { name: "List view", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    page.getByRole("link", { name: title, exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Tile view", exact: true }).click();
+  await expect(page).toHaveURL(/view=tiles/);
+  await expect(page.getByRole("link", { name: "Tile view", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(
+    page.getByRole("link", { name: new RegExp(title) }),
+  ).toBeVisible();
+
+  // Filtering keeps the tile view.
+  await page
+    .getByPlaceholder("Title, author, publisher, ISBN/ISSN, shelf…")
+    .fill("Tile View");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page).toHaveURL(/view=tiles/);
+  await expect(page.getByText(title)).toBeVisible();
+
+  // Reset keeps the tile view.
+  await page.getByRole("link", { name: "Reset", exact: true }).click();
+  await expect(page).toHaveURL(/view=tiles/);
+  await expect(page.getByText(title)).toBeVisible();
+
+  // Switching back restores the list rows.
+  await page.getByRole("link", { name: "List view", exact: true }).click();
+  await expect(page).not.toHaveURL(/view=tiles/);
+  await expect(
+    page.getByRole("link", { name: title, exact: true }),
+  ).toBeVisible();
+});

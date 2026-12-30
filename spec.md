@@ -190,6 +190,7 @@ Web layout: **sidebar navigation** (desktop) / **drawer** (mobile), with a top a
 * **Filters:** Author, publication year, publisher, collection, condition, read status, language, format, media type, and status (`CATALOGUE`, `WISHLIST`, `FOR_SALE`).
 * **Sort Options:** Title, author, publication year, date added, condition, read status.
 * **List Item UI:** Cover thumbnail, title, author, year, collection badges.
+* **View Mode:** Switch between list rows and cover tiles (`view=tiles` in the URL). Tile view shows cover/placeholder, title, status, author/year and publisher. The selected view is preserved across filtering, sorting, pagination and reset.
 
 ### Collections
 * **Overview:** Create, rename or delete collections; grid tiles showing name and book count.

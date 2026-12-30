@@ -207,7 +207,12 @@
     "page": "Страница {page} от {pages}",
     "unknownAuthor": "Неизвестен автор",
     "shelf": "Рафт",
-    "scan": "Сканирай баркод"
+    "scan": "Сканирай баркод",
+    "viewMode": "Режим на изглед",
+    "viewList": "Списъчен изглед",
+    "viewTiles": "Плочен изглед",
+    "viewListShort": "Списък",
+    "viewTilesShort": "Плочки"
   },
   "book": {
     "newTitle": "Добавяне на книга",

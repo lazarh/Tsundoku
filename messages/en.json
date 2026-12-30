@@ -207,7 +207,12 @@
     "page": "Page {page} of {pages}",
     "unknownAuthor": "Unknown author",
     "shelf": "Shelf",
-    "scan": "Scan barcode"
+    "scan": "Scan barcode",
+    "viewMode": "View mode",
+    "viewList": "List view",
+    "viewTiles": "Tile view",
+    "viewListShort": "List",
+    "viewTilesShort": "Tiles"
   },
   "book": {
     "newTitle": "Add book",
