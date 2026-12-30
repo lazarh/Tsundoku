@@ -41,6 +41,44 @@ export function isAiMetadataConfigured(): boolean {
   return Boolean(serperKey() && openAiKey());
 }
 
+export function isSerperConfigured(): boolean {
+  return Boolean(serperKey());
+}
+
+export type CoverImageSearchResult = {
+  title?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  source?: string;
+  link?: string;
+};
+
+/** Raw Serper image results used to find an accessible alternative cover source. */
+export async function searchSerperImages(
+  query: string,
+  locale?: string,
+  usage?: UsageContext,
+  num = 10,
+): Promise<CoverImageSearchResult[]> {
+  if (!serperKey()) return [];
+  try {
+    const response = await serperRequest<SerperImagesResponse>(
+      "images",
+      query,
+      locale,
+      usage,
+      num,
+    );
+    return response.images ?? [];
+  } catch (error) {
+    console.warn(
+      "[metadata] serper images fallback failed:",
+      error instanceof Error ? error.message : error,
+    );
+    return [];
+  }
+}
+
 async function serperRequest<T>(
   path: "search" | "images",
   query: string,

@@ -672,7 +672,19 @@
     "applying": "Applying…",
     "close": "Close",
     "loadError": "Could not load cover suggestions. Please try again.",
-    "applyError": "Could not download that cover. Try another one."
+    "applyError": "Could not download that cover. Try another one.",
+    "unknownSource": "the source site",
+    "openImage": "Open image",
+    "uploadManually": "Upload manually",
+    "applyErrorBlocked": "The source site blocked the automatic download (HTTP {status} from {host}). Your browser can show the image, but the server cannot save it. Try another cover, or open the image and upload it manually.",
+    "applyErrorHttp": "The source site returned HTTP {status} for this image ({host}). Try another cover.",
+    "applyErrorTimeout": "The source site did not respond in time ({host}). Try again or choose another cover.",
+    "applyErrorNetwork": "Could not reach the source site. Check your connection and try again.",
+    "applyErrorTooLarge": "That image is too large to import (max 8 MB).",
+    "applyErrorUnsupportedFormat": "The image format from {host} is not supported. Try another cover.",
+    "applyErrorNotImage": "The link did not return a usable image ({host}). The source site may be blocking downloads — open the image or try another cover.",
+    "applyErrorBlockedHost": "That image address is not allowed.",
+    "applyErrorEmpty": "The source site returned an empty image ({host}). Try another cover."
   },
   "bookLog": {
     "title": "Change log",

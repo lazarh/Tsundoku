@@ -1,9 +1,9 @@
 "use client";
 
-import { Image as ImageIcon, Loader2, X } from "lucide-react";
+import { ExternalLink, Image as ImageIcon, Loader2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 
 type CoverCandidate = {
   coverUrl: string;
@@ -12,6 +12,17 @@ type CoverCandidate = {
   isbn?: string | null;
   score: number;
 };
+
+type ApplyFailurePayload = {
+  error?: string;
+  reason?: string;
+  status?: number | null;
+  host?: string | null;
+};
+
+function blockedStatus(status: number | null | undefined): boolean {
+  return status === 403 || status === 429 || status === 451;
+}
 
 export function BookCoverPicker({
   bookId,
@@ -29,12 +40,45 @@ export function BookCoverPicker({
   const [loading, setLoading] = useState(false);
   const [candidates, setCandidates] = useState<CoverCandidate[] | null>(null);
   const [currentPath, setCurrentPath] = useState<string | null>(currentCoverPath);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
   const [applyingUrl, setApplyingUrl] = useState<string | null>(null);
+
+  function describeApplyFailure(payload: ApplyFailurePayload): string {
+    const host = payload.host || t("unknownSource");
+    const status = payload.status ?? null;
+    switch (payload.reason) {
+      case "http_error":
+        if (blockedStatus(status)) {
+          return t("applyErrorBlocked", {
+            status: status ?? "",
+            host,
+          });
+        }
+        return t("applyErrorHttp", { status: status ?? "", host });
+      case "timeout":
+        return t("applyErrorTimeout", { host });
+      case "network":
+        return t("applyErrorNetwork");
+      case "too_large":
+        return t("applyErrorTooLarge");
+      case "unsupported_format":
+        return t("applyErrorUnsupportedFormat", { host });
+      case "not_image":
+        return t("applyErrorNotImage", { host });
+      case "blocked_url":
+      case "blocked_redirect":
+        return t("applyErrorBlockedHost");
+      case "empty":
+        return t("applyErrorEmpty", { host });
+      default:
+        return t("applyError");
+    }
+  }
 
   async function loadCandidates() {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
     try {
       const response = await fetch("/api/covers/propose", {
         method: "POST",
@@ -52,7 +96,7 @@ export function BookCoverPicker({
       setCandidates(payload.candidates);
       setCurrentPath(payload.currentCoverPath ?? null);
     } catch {
-      setError(t("loadError"));
+      setLoadError(t("loadError"));
     } finally {
       setLoading(false);
     }
@@ -60,7 +104,8 @@ export function BookCoverPicker({
 
   function openPicker() {
     setOpen(true);
-    setError(null);
+    setLoadError(null);
+    setApplyError(null);
     if (candidates === null && !loading) {
       void loadCandidates();
     }
@@ -69,20 +114,26 @@ export function BookCoverPicker({
   async function applyCandidate(candidate: CoverCandidate) {
     if (applyingUrl) return;
     setApplyingUrl(candidate.coverUrl);
-    setError(null);
+    setApplyError(null);
     try {
       const response = await fetch("/api/covers/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookId, coverUrl: candidate.coverUrl }),
+        body: JSON.stringify({ bookId, coverUrl: candidate.coverUrl, locale }),
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) {
+        const payload = (await response
+          .json()
+          .catch(() => null)) as ApplyFailurePayload | null;
+        setApplyError(describeApplyFailure(payload ?? {}));
+        return;
+      }
       const payload = (await response.json()) as { coverPath?: string };
       if (payload.coverPath) setCurrentPath(payload.coverPath);
       setOpen(false);
       router.refresh();
     } catch {
-      setError(t("applyError"));
+      setApplyError(t("applyError"));
     } finally {
       setApplyingUrl(null);
     }
@@ -142,23 +193,21 @@ export function BookCoverPicker({
                 <Loader2 className="h-5 w-5 animate-spin" />
                 {t("loading")}
               </div>
-            ) : error ? (
+            ) : loadError ? (
               <div className="mt-4 space-y-3">
                 <p
                   role="alert"
                   className="rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400"
                 >
-                  {error}
+                  {loadError}
                 </p>
-                {candidates === null && (
-                  <button
-                    type="button"
-                    onClick={() => void loadCandidates()}
-                    className={buttonClass}
-                  >
-                    {t("retry")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void loadCandidates()}
+                  className={buttonClass}
+                >
+                  {t("retry")}
+                </button>
               </div>
             ) : candidates && candidates.length === 0 ? (
               <div className="mt-4 space-y-3">
@@ -177,6 +226,21 @@ export function BookCoverPicker({
               </div>
             ) : candidates ? (
               <div className="mt-4 space-y-4">
+                {applyError && (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-start justify-between gap-2 rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-400"
+                  >
+                    <p className="min-w-0 flex-1">{applyError}</p>
+                    <Link
+                      href={`/catalogue/${bookId}/edit`}
+                      className="shrink-0 rounded-md border border-current px-2 py-1 text-xs font-medium hover:bg-red-500/10"
+                    >
+                      {t("uploadManually")}
+                    </Link>
+                  </div>
+                )}
+
                 {currentPath && (
                   <section className="rounded-lg border border-border p-3">
                     <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -222,6 +286,15 @@ export function BookCoverPicker({
                               {candidate.authors.join(", ")}
                             </p>
                           )}
+                          <a
+                            href={candidate.coverUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            {t("openImage")}
+                          </a>
                         </div>
                         <button
                           type="button"

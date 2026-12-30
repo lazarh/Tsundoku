@@ -128,8 +128,8 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 
 ### Testing Notes
 
-- **Unit tests (77):** ISBN normalization/validation, CSV escaping, duplicate matching, form validation, metadata/cover matching, book change diffs, usage summaries, storage rules, and app-admin configuration.
-- **E2E tests (19):** smoke (EN/BG), catalogue create/edit/view modes, book change log and cover picker, cover fetch, series slots, wishlist promotion/sell groups, scan page, profile cleanup, app admin switching, statistics/export/backup. Playwright runs against the production build (`pnpm build && pnpm start`) with auth rate limiting disabled via `E2E_DISABLE_RATE_LIMIT=1`.
+- **Unit tests (87):** ISBN normalization/validation, CSV escaping, duplicate matching, form validation, metadata/cover matching, cover download fallback/errors, book change diffs, usage summaries, storage rules, and app-admin configuration.
+- **E2E tests (20):** smoke (EN/BG), catalogue create/edit/view modes, book change log and cover picker (including blocked-source errors), cover fetch, series slots, wishlist promotion/sell groups, scan page, profile cleanup, app admin switching, statistics/export/backup. Playwright runs against the production build (`pnpm build && pnpm start`) with auth rate limiting disabled via `E2E_DISABLE_RATE_LIMIT=1`.
 - E2E tests need a running database and Playwright browsers:
   `pnpm exec playwright install chromium`, then `pnpm test:e2e`.
 - Camera capture cannot be exercised headlessly; the scan e2e covers the page and manual-search UI instead.
@@ -149,7 +149,7 @@ Creates the secrets on first run, builds and pushes the app image, deploys `stac
 - **Clean up books (Profile):** family owners/admins can delete all books in the family after a confirmation dialog; authors, collections, series, wishlist lists and archived books are kept.
 - **Restore from archive:** archived books can be restored to the active library from the Archive page with their snapshot metadata, cover, status, author names and change history.
 - **Book change log:** each book detail page ends with a newest-first log of creation, field edits, cover changes/removal, archive/restore, and collection/series/wishlist/sell-group membership changes, each with the user and date/time. History is preserved through archive/restore and JSON backup.
-- **Suggest covers:** a button on the book detail page offers up to 5 ranked cover candidates (including alternatives to a confidently auto-fetched cover) and applies the one the user picks.
+- **Suggest covers:** a button on the book detail page offers up to 5 ranked cover candidates (including alternatives to a confidently auto-fetched cover) and applies the one the user picks. If a source blocks automated downloads (e.g. Cloudflare 403), the app tries an accessible image-search alternative and otherwise explains the exact reason while keeping alternatives, Open image, and manual-upload links available.
 - **Searchable book picker:** Collections, series slots, wishlist lists and sell/exchange groups use a fuzzy combobox (case/diacritic-insensitive, typo-tolerant) matching title, author or ISBN instead of a long native dropdown.
 - **Manual title search:** returns up to 10 distinct matches using Serper + AI list extraction, topped up with Google Books/Open Library; switching between ISBN and Title clears the field.
 - **To Acquire lookup:** Adding a new wishlist book starts with ISBN/title search through the existing Serper + AI (or Google Books) lookup pipeline with prefilled review, plus a manual-entry option; existing catalogue books can be added to a wishlist via the fuzzy picker.

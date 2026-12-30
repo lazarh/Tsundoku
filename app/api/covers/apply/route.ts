@@ -7,12 +7,29 @@ import {
   deleteUnreferencedCover,
   logBookChanges,
 } from "@/lib/book-changes";
-import { saveImageFromUrl } from "@/lib/storage";
+import {
+  buildCoverSearchQuery,
+  rankFallbackCoverImages,
+} from "@/lib/cover-fallback";
+import {
+  isSerperConfigured,
+  searchSerperImages,
+} from "@/lib/metadata-ai";
+import {
+  saveImageFromUrlResult,
+  type ImageDownloadError,
+} from "@/lib/storage";
+import { startUsageQuery } from "@/lib/usage";
 
 type ApplyBody = {
   bookId?: unknown;
   coverUrl?: unknown;
+  locale?: unknown;
 };
+
+function shouldTryFallback(error: ImageDownloadError): boolean {
+  return error.code !== "blocked_url" && error.code !== "write_failed";
+}
 
 export async function POST(request: Request) {
   const { session, familyId } = await getFamilyContext();
@@ -36,16 +53,80 @@ export async function POST(request: Request) {
 
   const book = await prisma.book.findFirst({
     where: { id: bookId, familyId },
-    select: { id: true, coverPath: true },
+    select: {
+      id: true,
+      coverPath: true,
+      title: true,
+      isbn: true,
+      languageCode: true,
+      authors: {
+        select: { author: { select: { name: true } } },
+      },
+    },
   });
   if (!book) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
 
-  const coverPath = await saveImageFromUrl(coverUrl);
-  if (!coverPath) {
-    return NextResponse.json({ error: "download_failed" }, { status: 422 });
+  const locale =
+    body.locale === "bg"
+      ? "bg"
+      : body.locale === "en"
+        ? "en"
+        : book.languageCode === "bg"
+          ? "bg"
+          : "en";
+  const authors = book.authors.map((entry) => entry.author.name);
+  const bookInfo = { title: book.title, authors, isbn: book.isbn };
+
+  let download = await saveImageFromUrlResult(coverUrl);
+  const originalError = download.ok ? null : download.error;
+
+  if (
+    !download.ok &&
+    originalError &&
+    shouldTryFallback(originalError) &&
+    isSerperConfigured()
+  ) {
+    const query = buildCoverSearchQuery(bookInfo, locale);
+    const usage = await startUsageQuery({
+      userId: session.user.id,
+      familyId,
+      kind: "cover",
+      query,
+    });
+    const images = await searchSerperImages(query, locale, usage);
+    const { coverUrls, thumbnailUrls } = rankFallbackCoverImages(
+      bookInfo,
+      images,
+      coverUrl,
+    );
+
+    for (const fallbackUrl of [
+      ...coverUrls.slice(0, 3),
+      ...thumbnailUrls.slice(0, 2),
+    ]) {
+      const attempt = await saveImageFromUrlResult(fallbackUrl);
+      if (attempt.ok) {
+        download = attempt;
+        break;
+      }
+    }
   }
+
+  if (!download.ok) {
+    return NextResponse.json(
+      {
+        error: "download_failed",
+        reason: originalError?.code ?? download.error.code,
+        status: originalError?.status ?? download.error.status ?? null,
+        host: originalError?.host ?? download.error.host ?? null,
+      },
+      { status: 422 },
+    );
+  }
+
+  const coverPath = download.path;
 
   try {
     await prisma.$transaction(async (tx) => {

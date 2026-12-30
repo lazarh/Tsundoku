@@ -156,11 +156,12 @@ test("book detail suggests multiple covers and applies the chosen one", async ({
       body: JSON.stringify({ candidates, currentCoverPath: null }),
     });
   });
-  let applied: { bookId: string; coverUrl: string } | null = null;
+  let applied: { bookId: string; coverUrl: string; locale: string } | null = null;
   await page.route("**/api/covers/apply", async (route) => {
     applied = route.request().postDataJSON() as {
       bookId: string;
       coverUrl: string;
+      locale: string;
     };
     await route.fulfill({
       status: 200,
@@ -180,6 +181,111 @@ test("book detail suggests multiple covers and applies the chosen one", async ({
   await expect(dialog).toHaveCount(0);
   expect(applied).toEqual({
     bookId,
+    coverUrl: candidates[1].coverUrl,
+    locale: "en",
+  });
+});
+
+test("cover picker explains a blocked source and keeps alternatives available", async ({
+  page,
+}) => {
+  const stamp = Date.now();
+  const email = `cover-blocked-${stamp}@example.com`;
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Your name").fill("Blocked Cover Reader");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("password123");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/onboarding$/, { timeout: 15_000 });
+
+  await page.getByPlaceholder("Family name").fill(`Blocked Cover Family ${stamp}`);
+  await page.getByRole("button", { name: "Create family" }).click();
+  await expect(page).toHaveURL(/\/home$/, { timeout: 15_000 });
+
+  await page.goto("/catalogue/new");
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/^Title/).fill("Blocked Source Book");
+  await page.getByLabel("Author(s)").fill("Blocked Author");
+  await page.getByRole("button", { name: "Save book" }).click();
+  await expect(page).not.toHaveURL(/\/catalogue\/new$/);
+  await expect(page).toHaveURL(/\/catalogue\/[a-z0-9]+$/);
+  const bookId = page.url().split("/").pop()!;
+
+  const candidates = [
+    {
+      coverUrl: "https://knigomania.bg/blocked-cover.jpg",
+      title: "Blocked Source Book",
+      authors: ["Blocked Author"],
+      isbn: "9780000000001",
+      score: 0.95,
+    },
+    {
+      coverUrl: "https://cdn.example.test/accessible-cover.jpg",
+      title: "Blocked Source Book",
+      authors: ["Blocked Author"],
+      isbn: "9780000000001",
+      score: 0.9,
+    },
+  ];
+
+  await page.route("**/cdn.example.test/*.jpg", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG }),
+  );
+  await page.route("**/api/covers/propose", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ candidates, currentCoverPath: null }),
+    });
+  });
+  let attempts = 0;
+  let secondPayload: { coverUrl: string } | null = null;
+  await page.route("**/api/covers/apply", async (route) => {
+    attempts += 1;
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 422,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: "download_failed",
+          reason: "http_error",
+          status: 403,
+          host: "knigomania.bg",
+        }),
+      });
+      return;
+    }
+    secondPayload = route.request().postDataJSON() as { coverUrl: string };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true, coverPath: "accessible.jpg" }),
+    });
+  });
+
+  await page.getByRole("button", { name: "Suggest covers", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a cover" });
+  await expect(dialog).toBeVisible();
+
+  const useButtons = dialog.getByRole("button", { name: "Use this cover" });
+  await useButtons.first().click();
+
+  const alert = dialog.getByRole("alert");
+  await expect(alert).toContainText(
+    "blocked the automatic download (HTTP 403 from knigomania.bg)",
+  );
+  await expect(alert).toContainText("upload it manually");
+  await expect(useButtons).toHaveCount(2);
+  await expect(dialog.getByRole("link", { name: "Open image" })).toHaveCount(2);
+  await expect(
+    dialog.getByRole("link", { name: "Upload manually" }),
+  ).toHaveAttribute("href", `/catalogue/${bookId}/edit`);
+  await expect(useButtons.first()).toBeEnabled();
+
+  await useButtons.nth(1).click();
+  await expect(dialog).toHaveCount(0);
+  expect(secondPayload).toMatchObject({
     coverUrl: candidates[1].coverUrl,
   });
 });
